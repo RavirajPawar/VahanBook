@@ -44,6 +44,7 @@ data class BusinessAnalytics(
     val soldCount: Int = 0,
     val activeStockCount: Int = 0,
     val avgProfitPerVehicle: Double = 0.0,
+    val avgMarginPercent: Double = 0.0,
     val avgDaysToSell: Double = 0.0,
     val stuckVehicleCount: Int = 0,
     val stuckCapitalAmount: Double = 0.0,

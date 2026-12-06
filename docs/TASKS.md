@@ -11,9 +11,9 @@
 - [x] **T2.3** Build `LoginScreen` (invite-only Email/Password + Forgot Password), `BiometricLockScreen` (auto-prompts fingerprint/PIN on app launch when already signed in), and `ChangePasswordDialog`.
 
 ## Phase 3: Shared Firestore Repository & ViewModels
-- [ ] **T3.1** Build `FirestoreDataSource` with offline persistence enabled (`persistentCacheSettings {}`) and real-time `callbackFlow` listeners on top-level `vehicles` and `pool_transactions` collections, CRUD operations stamping `createdBy`/`updatedBy`, and chunked `WriteBatch` restore (`<= 450` ops per batch).
-- [ ] **T3.2** Build `VahanBookRepository` coordinating shared Firestore CRUD across both collections + automatic `LocalJsonBackupManager.writeBackup(...)` after every write and restore.
-- [ ] **T3.3** Create `VahanBookApplication`, `InventoryViewModel`, `CapitalViewModel` (live `Cash in Hand`, `Locked in Stock`, `Undistributed Profit`, transaction filters & CRUD), and `AnalyticsViewModel` (time-range filtering, 50/50 profit split, avg days held, cost breakdown, monthly profit series, model leaderboard, aging watchlist).
+- [x] **T3.1** Build `FirestoreDataSource` with offline persistence enabled (`persistentCacheSettings {}`) and real-time `callbackFlow` listeners on top-level `vehicles` and `pool_transactions` collections, CRUD operations stamping `createdBy`/`updatedBy`, and chunked `WriteBatch` restore (`<= 450` ops per batch).
+- [x] **T3.2** Build `VahanBookRepository` coordinating shared Firestore CRUD across both collections + automatic `LocalJsonBackupManager.writeBackup(...)` after every write and restore.
+- [x] **T3.3** Create `VahanBookApplication`, `InventoryViewModel`, `CapitalViewModel` (live `Cash in Hand`, `Locked in Stock`, `Undistributed Profit`, transaction filters & CRUD), and `AnalyticsViewModel` (time-range filtering, 50/50 profit split, avg days held, cost breakdown, monthly profit series, model leaderboard, aging watchlist).
 
 ## Phase 4: Theme, Navigation & Inventory UI
 - [ ] **T4.1** Setup Material 3 theme (deep slate/indigo primary, emerald green profit/cash-in, amber aging warning, crimson red loss/cash-out/stuck) and Compose Navigation graph (`Login` -> `BiometricLock` -> `MainScaffold [Inventory | Capital | Analytics]` -> `VehicleDetail` / `AddEditVehicle`).

@@ -39,8 +39,9 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         setContent {
             VahanBookTheme {
+                val app = application as VahanBookApplication
                 val authViewModel: AuthViewModel = viewModel(
-                    factory = AuthViewModel.provideFactory()
+                    factory = AuthViewModel.provideFactory(app.authRepository)
                 )
                 val authState by authViewModel.uiState.collectAsState()
                 var showChangePassword by rememberSaveable { mutableStateOf(false) }
