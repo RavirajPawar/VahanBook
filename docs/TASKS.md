@@ -21,10 +21,10 @@
 - [x] **T4.3** Build `AddEditVehicleScreen` with 4 grouped form sections (Identity with quick Brand chips, Cost Breakdown with live Total Landed Cost, Status & Pricing with conditional Sold fields, Remarks), Material 3 DatePickers, and form validation.
 
 ## Phase 5: Vehicle Detail, Quick Sale & Capital Pool UI
-- [ ] **T5.1** Build `VehicleDetailScreen` showing hero header, itemized Unit Economics Cost Breakdown card, Profit & 50/50 Partner Split box, Remarks, audit metadata (`createdBy`/`updatedBy`), Edit action, and Delete with confirmation dialog.
-- [ ] **T5.2** Build `MarkAsSoldDialog` for 1-tap sale completion from `VehicleDetailScreen` (Sold Date + Sold Price inputs with live Net Profit & 50/50 split preview) and quick `In Repair` <-> `In Stock` status toggle.
-- [ ] **T5.3** Build `CapitalScreen` showing Pool Summary Card (`Cash in Hand`, `Locked in Stock`, `Total Pool Value`), Profit Settlement Card (`Profit Earned`, `Profit Paid Out`, `Undistributed Profit`), type filter chips (`All`, `Capital In`, `Payout`, `Withdrawal`, `Misc`), transaction list with edit/delete, and `AddEditPoolTxSheet`.
-- [ ] **T5.4** Build `BackupInspectorDialog` displaying last backup time, vehicle & pool transaction counts, file size, **Share JSON** via `FileProvider`, and **Import / Restore JSON** via `ActivityResultContracts.OpenDocument` with pre-restore summary confirmation and snackbar feedback.
+- [x] **T5.1** Build `VehicleDetailScreen` showing hero header, itemized Unit Economics Cost Breakdown card, Profit & 50/50 Partner Split box, Remarks, audit metadata (`createdBy`/`updatedBy`), Edit action, and Delete with confirmation dialog.
+- [x] **T5.2** Build `MarkAsSoldDialog` for 1-tap sale completion from `VehicleDetailScreen` (Sold Date + Sold Price inputs with live Net Profit & 50/50 split preview) and quick `In Repair` <-> `In Stock` status toggle.
+- [x] **T5.3** Build `CapitalScreen` showing Pool Summary Card (`Cash in Hand`, `Locked in Stock`, `Total Pool Value`), Profit Settlement Card (`Profit Earned`, `Profit Paid Out`, `Undistributed Profit`), type filter chips (`All`, `Capital In`, `Payout`, `Withdrawal`, `Misc`), transaction list with edit/delete, and `AddEditPoolTxSheet`.
+- [x] **T5.4** Build `BackupInspectorDialog` displaying last backup time, vehicle & pool transaction counts, file size, **Share JSON** via `FileProvider`, and **Import / Restore JSON** via `ActivityResultContracts.OpenDocument` with pre-restore summary confirmation and snackbar feedback.
 
 ## Phase 6: Analytics Dashboard & Unit Tests
 - [ ] **T6.1** Build `AnalyticsScreen` with time-range filter chips (`All Time`, `This Month`, `Last 3 Months`, `This Year`), Capital & Profit Hero Card (Total Profit + 50/50 Partner Split), and 2x2 Business Health KPI Grid (Sold vs. Stock, Avg Profit/Vehicle, Avg Days to Sell, Stuck >45d Stock).

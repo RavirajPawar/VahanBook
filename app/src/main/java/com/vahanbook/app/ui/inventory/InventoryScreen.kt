@@ -79,6 +79,7 @@ import com.vahanbook.app.data.model.CapitalSummary
 import com.vahanbook.app.data.model.Vehicle
 import com.vahanbook.app.data.model.VehicleStatus
 import com.vahanbook.app.ui.auth.ChangePasswordDialog
+import com.vahanbook.app.ui.components.BackupInspectorDialog
 import com.vahanbook.app.ui.theme.VahanBookColors
 import com.vahanbook.app.util.Formatters
 import kotlinx.coroutines.launch
@@ -88,6 +89,7 @@ import kotlinx.coroutines.launch
 fun InventoryScreen(
     inventoryViewModel: InventoryViewModel,
     authViewModel: AuthViewModel,
+    poolTransactionCount: Int = 0,
     onVehicleClick: (String) -> Unit,
     onAddVehicleClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -101,6 +103,7 @@ fun InventoryScreen(
     var isSearchActive by rememberSaveable { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
+    var showBackupDialog by rememberSaveable { mutableStateOf(false) }
     var showChangePasswordDialog by rememberSaveable { mutableStateOf(false) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -186,12 +189,7 @@ fun InventoryScreen(
                                 },
                                 onClick = {
                                     showOverflowMenu = false
-                                    // TODO(Phase 5): Open BackupInspectorDialog
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(
-                                            "Backup & Restore dialog coming in Phase 5."
-                                        )
-                                    }
+                                    showBackupDialog = true
                                 }
                             )
                             DropdownMenuItem(
@@ -311,6 +309,28 @@ fun InventoryScreen(
                 }
             }
         }
+    }
+
+    if (showBackupDialog) {
+        BackupInspectorDialog(
+            lastBackupTimestamp = uiState.lastBackupTimestamp,
+            backupFileSizeBytes = uiState.backupFileSizeBytes,
+            vehicleCount = uiState.allVehicles.size,
+            poolTransactionCount = poolTransactionCount,
+            isSaving = uiState.isSaving,
+            pendingRestoreSnapshot = uiState.pendingRestoreSnapshot,
+            onTriggerBackup = inventoryViewModel::triggerBackup,
+            onGetShareUri = inventoryViewModel::getBackupShareUri,
+            onReadBackupUri = inventoryViewModel::readBackupForPreview,
+            onConfirmRestore = inventoryViewModel::confirmRestoreBackup,
+            onDismissRestorePreview = inventoryViewModel::dismissRestorePreview,
+            onNoBackupToShare = {
+                scope.launch {
+                    snackbarHostState.showSnackbar("No backup file yet. Tap Back Up Now first.")
+                }
+            },
+            onDismiss = { showBackupDialog = false }
+        )
     }
 
     if (showChangePasswordDialog) {

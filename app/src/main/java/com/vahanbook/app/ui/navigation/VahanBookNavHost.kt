@@ -9,19 +9,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.TwoWheeler
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,7 +43,9 @@ import com.vahanbook.app.data.repository.VahanBookRepository
 import com.vahanbook.app.ui.analytics.AnalyticsViewModel
 import com.vahanbook.app.ui.auth.BiometricLockScreen
 import com.vahanbook.app.ui.auth.LoginScreen
+import com.vahanbook.app.ui.capital.CapitalScreen
 import com.vahanbook.app.ui.capital.CapitalViewModel
+import com.vahanbook.app.ui.detail.VehicleDetailScreen
 import com.vahanbook.app.ui.inventory.AddEditVehicleScreen
 import com.vahanbook.app.ui.inventory.InventoryScreen
 import com.vahanbook.app.ui.inventory.InventoryViewModel
@@ -192,11 +190,21 @@ fun VahanBookNavHost(
                     navArgument("vehicleId") { type = NavType.StringType }
                 )
             ) { backStackEntry ->
+                val workspaceEntry = remember(backStackEntry) {
+                    navController.getBackStackEntry(VahanBookRoutes.WORKSPACE)
+                }
+                val inventoryViewModel: InventoryViewModel = viewModel(
+                    viewModelStoreOwner = workspaceEntry,
+                    factory = InventoryViewModel.provideFactory(repository)
+                )
                 val vehicleId = backStackEntry.arguments?.getString("vehicleId").orEmpty()
-                // TODO(Phase 5): Replace with VehicleDetailScreen
-                VehicleDetailPlaceholder(
+                VehicleDetailScreen(
                     vehicleId = vehicleId,
-                    onBack = { navController.popBackStack() }
+                    inventoryViewModel = inventoryViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onEditClick = { id ->
+                        navController.navigate(VahanBookRoutes.addEditVehicle(id))
+                    }
                 )
             }
 
@@ -239,10 +247,9 @@ private fun MainScaffold(
     onAddVehicleClick: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.INVENTORY) }
+    val capitalState by capitalViewModel.uiState.collectAsState()
 
-    // Reference viewModels here so Phase 5 & Phase 6 screens slot in without changing NavHost signature.
-    @Suppress("UNUSED_EXPRESSION")
-    capitalViewModel
+    // Reference analyticsViewModel here so Phase 6 screen slots in without changing NavHost signature.
     @Suppress("UNUSED_EXPRESSION")
     analyticsViewModel
 
@@ -271,16 +278,17 @@ private fun MainScaffold(
                     InventoryScreen(
                         inventoryViewModel = inventoryViewModel,
                         authViewModel = authViewModel,
+                        poolTransactionCount = capitalState.transactions.size,
                         onVehicleClick = onVehicleClick,
                         onAddVehicleClick = onAddVehicleClick
                     )
                 }
 
                 MainTab.CAPITAL -> {
-                    // TODO(Phase 5): Replace with CapitalScreen
-                    TabPlaceholderScreen(
-                        title = "Capital Pool",
-                        subtitle = "Cashbook, partner payouts, and pool balance coming in Phase 5."
+                    CapitalScreen(
+                        capitalViewModel = capitalViewModel,
+                        inventoryViewModel = inventoryViewModel,
+                        authViewModel = authViewModel
                     )
                 }
 
@@ -318,48 +326,5 @@ private fun TabPlaceholderScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun VehicleDetailPlaceholder(
-    vehicleId: String,
-    onBack: () -> Unit
-) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Vehicle Detail") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "Vehicle Detail Placeholder",
-                style = MaterialTheme.typography.titleLarge
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Vehicle ID: $vehicleId",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
