@@ -16,9 +16,9 @@
 - [x] **T3.3** Create `VahanBookApplication`, `InventoryViewModel`, `CapitalViewModel` (live `Cash in Hand`, `Locked in Stock`, `Undistributed Profit`, transaction filters & CRUD), and `AnalyticsViewModel` (time-range filtering, 50/50 profit split, avg days held, cost breakdown, monthly profit series, model leaderboard, aging watchlist).
 
 ## Phase 4: Theme, Navigation & Inventory UI
-- [ ] **T4.1** Setup Material 3 theme (deep slate/indigo primary, emerald green profit/cash-in, amber aging warning, crimson red loss/cash-out/stuck) and Compose Navigation graph (`Login` -> `BiometricLock` -> `MainScaffold [Inventory | Capital | Analytics]` -> `VehicleDetail` / `AddEditVehicle`).
-- [ ] **T4.2** Build `InventoryScreen` with top-bar search & menu (`Backup & Restore`, `Change Password`, `Sign Out`), pinned KPI strip (Active Stock, Capital Locked, Cash in Hand), status filter chips with counts, sort dropdown, color-coded vehicle cards with aging pills, empty state, and `+ Add` FAB.
-- [ ] **T4.3** Build `AddEditVehicleScreen` with 4 grouped form sections (Identity with quick Brand chips, Cost Breakdown with live Total Landed Cost, Status & Pricing with conditional Sold fields, Remarks), Material 3 DatePickers, and form validation.
+- [x] **T4.1** Setup Material 3 theme (deep slate/indigo primary, emerald green profit/cash-in, amber aging warning, crimson red loss/cash-out/stuck) and Compose Navigation graph (`Login` -> `BiometricLock` -> `MainScaffold [Inventory | Capital | Analytics]` -> `VehicleDetail` / `AddEditVehicle`).
+- [x] **T4.2** Build `InventoryScreen` with top-bar search & menu (`Backup & Restore`, `Change Password`, `Sign Out`), pinned KPI strip (Active Stock, Capital Locked, Cash in Hand), status filter chips with counts, sort dropdown, color-coded vehicle cards with aging pills, empty state, and `+ Add` FAB.
+- [x] **T4.3** Build `AddEditVehicleScreen` with 4 grouped form sections (Identity with quick Brand chips, Cost Breakdown with live Total Landed Cost, Status & Pricing with conditional Sold fields, Remarks), Material 3 DatePickers, and form validation.
 
 ## Phase 5: Vehicle Detail, Quick Sale & Capital Pool UI
 - [ ] **T5.1** Build `VehicleDetailScreen` showing hero header, itemized Unit Economics Cost Breakdown card, Profit & 50/50 Partner Split box, Remarks, audit metadata (`createdBy`/`updatedBy`), Edit action, and Delete with confirmation dialog.
