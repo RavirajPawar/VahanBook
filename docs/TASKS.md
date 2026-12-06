@@ -6,9 +6,9 @@
 - [x] **T1.3** Build `LocalJsonBackupManager` that atomically writes/overwrites pretty-printed `vahanbook_backup.json` (`write .tmp -> rename`) in app-private external documents dir, configures `FileProvider` for sharing, exposes backup metadata, and implements `readBackupFromUri(uri)` validation for restore.
 
 ## Phase 2: Auth, Biometric Lock & Launch Flow
-- [ ] **T2.1** Build `AuthRepository` wrapping Firebase Auth (`signInWithEmailAndPassword`, `changePassword` with `EmailAuthProvider` re-authentication, `sendPasswordResetEmail`, `signOut`, and `currentUser` state) and `AuthViewModel`.
-- [ ] **T2.2** Build `BiometricAuthManager` using `androidx.biometric.BiometricPrompt` (`BIOMETRIC_STRONG or DEVICE_CREDENTIAL`) with graceful fallback when no device screen lock is configured.
-- [ ] **T2.3** Build `LoginScreen` (invite-only Email/Password + Forgot Password), `BiometricLockScreen` (auto-prompts fingerprint/PIN on app launch when already signed in), and `ChangePasswordDialog`.
+- [x] **T2.1** Build `AuthRepository` wrapping Firebase Auth (`signInWithEmailAndPassword`, `changePassword` with `EmailAuthProvider` re-authentication, `sendPasswordResetEmail`, `signOut`, and `currentUser` state) and `AuthViewModel`.
+- [x] **T2.2** Build `BiometricAuthManager` using `androidx.biometric.BiometricPrompt` (`BIOMETRIC_STRONG or DEVICE_CREDENTIAL`) with graceful fallback when no device screen lock is configured.
+- [x] **T2.3** Build `LoginScreen` (invite-only Email/Password + Forgot Password), `BiometricLockScreen` (auto-prompts fingerprint/PIN on app launch when already signed in), and `ChangePasswordDialog`.
 
 ## Phase 3: Shared Firestore Repository & ViewModels
 - [ ] **T3.1** Build `FirestoreDataSource` with offline persistence enabled (`persistentCacheSettings {}`) and real-time `callbackFlow` listeners on top-level `vehicles` and `pool_transactions` collections, CRUD operations stamping `createdBy`/`updatedBy`, and chunked `WriteBatch` restore (`<= 450` ops per batch).
