@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path
+        name="vahanbook_backups"
+        path="Documents/VahanBook/" />
+    <files-path
+        name="vahanbook_internal_backups"
+        path="VahanBook/" />
+</paths>

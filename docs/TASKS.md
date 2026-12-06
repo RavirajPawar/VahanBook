@@ -1,9 +1,9 @@
 # VahanBook — Task Tracker
 
 ## Phase 1: Project Setup, Models & Local JSON Backup
-- [ ] **T1.1** Configure Gradle dependencies: Firebase BoM (`firebase-firestore`, `firebase-auth`), `kotlinx-serialization-json`, `kotlinx-coroutines-play-services`, `androidx.biometric:biometric`, Material 3, Compose Navigation, Material Icons Extended, Lifecycle ViewModel.
-- [ ] **T1.2** Create serializable data models (`Vehicle`, `VehicleType`, `VehicleStatus`, `AgingTier`, `PoolTransaction`, `PoolTxType`, `PaymentMode`, `CapitalSummary`, `AnalyticsTimeRange`, `BusinessAnalytics`, `ModelPerformance`, `MonthlyProfitPoint`, `BackupSnapshot`) with computed unit-economics & pool math properties (`@get:Exclude` on computed getters), plus `en-IN` INR/date formatting utilities.
-- [ ] **T1.3** Build `LocalJsonBackupManager` that atomically writes/overwrites pretty-printed `vahanbook_backup.json` (`write .tmp -> rename`) in app-private external documents dir, configures `FileProvider` for sharing, exposes backup metadata, and implements `readBackupFromUri(uri)` validation for restore.
+- [x] **T1.1** Configure Gradle dependencies: Firebase BoM (`firebase-firestore`, `firebase-auth`), `kotlinx-serialization-json`, `kotlinx-coroutines-play-services`, `androidx.biometric:biometric`, Material 3, Compose Navigation, Material Icons Extended, Lifecycle ViewModel.
+- [x] **T1.2** Create serializable data models (`Vehicle`, `VehicleType`, `VehicleStatus`, `AgingTier`, `PoolTransaction`, `PoolTxType`, `PaymentMode`, `CapitalSummary`, `AnalyticsTimeRange`, `BusinessAnalytics`, `ModelPerformance`, `MonthlyProfitPoint`, `BackupSnapshot`) with computed unit-economics & pool math properties (`@get:Exclude` on computed getters), plus `en-IN` INR/date formatting utilities.
+- [x] **T1.3** Build `LocalJsonBackupManager` that atomically writes/overwrites pretty-printed `vahanbook_backup.json` (`write .tmp -> rename`) in app-private external documents dir, configures `FileProvider` for sharing, exposes backup metadata, and implements `readBackupFromUri(uri)` validation for restore.
 
 ## Phase 2: Auth, Biometric Lock & Launch Flow
 - [ ] **T2.1** Build `AuthRepository` wrapping Firebase Auth (`signInWithEmailAndPassword`, `changePassword` with `EmailAuthProvider` re-authentication, `sendPasswordResetEmail`, `signOut`, and `currentUser` state) and `AuthViewModel`.
