@@ -27,7 +27,7 @@
 - [x] **T5.4** Build `BackupInspectorDialog` displaying last backup time, vehicle & pool transaction counts, file size, **Share JSON** via `FileProvider`, and **Import / Restore JSON** via `ActivityResultContracts.OpenDocument` with pre-restore summary confirmation and snackbar feedback.
 
 ## Phase 6: Analytics Dashboard & Unit Tests
-- [ ] **T6.1** Build `AnalyticsScreen` with time-range filter chips (`All Time`, `This Month`, `Last 3 Months`, `This Year`), Capital & Profit Hero Card (Total Profit + 50/50 Partner Split), and 2x2 Business Health KPI Grid (Sold vs. Stock, Avg Profit/Vehicle, Avg Days to Sell, Stuck >45d Stock).
-- [ ] **T6.2** Build native Compose `Canvas` visualizations: Cost Structure horizontal stacked bar (Buy / Repair / RTO / Rent / Other) and 6-Month Net Profit vertical bar chart.
-- [ ] **T6.3** Build Model Performance Leaderboard (ranked by total profit & avg days to sell) and Aging Watchlist (>30d unsold vehicles with tap-to-open detail).
-- [ ] **T6.4** Add unit tests for `Vehicle` computed economics, `CapitalSummary` cash-in-hand/settlement math, `AnalyticsViewModel` aggregations, and `LocalJsonBackupManager` serialization/restore.
+- [x] **T6.1** Build `AnalyticsScreen` with time-range filter chips (`All Time`, `This Month`, `Last 3 Months`, `This Year`), Capital & Profit Hero Card (Total Profit + 50/50 Partner Split), and 2x2 Business Health KPI Grid (Sold vs. Stock, Avg Profit/Vehicle, Avg Days to Sell, Stuck >45d Stock).
+- [x] **T6.2** Build native Compose `Canvas` visualizations: Cost Structure horizontal stacked bar (Buy / Repair / RTO / Rent / Other) and 6-Month Net Profit vertical bar chart.
+- [x] **T6.3** Build Model Performance Leaderboard (ranked by total profit & avg days to sell) and Aging Watchlist (>30d unsold vehicles with tap-to-open detail).
+- [x] **T6.4** Add unit tests for `Vehicle` computed economics, `CapitalSummary` cash-in-hand/settlement math, `AnalyticsViewModel` aggregations, and `LocalJsonBackupManager` serialization/restore.

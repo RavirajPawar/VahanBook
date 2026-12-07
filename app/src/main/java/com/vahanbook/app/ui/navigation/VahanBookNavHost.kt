@@ -1,19 +1,14 @@
 package com.vahanbook.app.ui.navigation
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.TwoWheeler
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -26,10 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -40,6 +33,7 @@ import androidx.navigation.navArgument
 import androidx.navigation.navigation
 import com.vahanbook.app.auth.AuthViewModel
 import com.vahanbook.app.data.repository.VahanBookRepository
+import com.vahanbook.app.ui.analytics.AnalyticsScreen
 import com.vahanbook.app.ui.analytics.AnalyticsViewModel
 import com.vahanbook.app.ui.auth.BiometricLockScreen
 import com.vahanbook.app.ui.auth.LoginScreen
@@ -249,10 +243,6 @@ private fun MainScaffold(
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.INVENTORY) }
     val capitalState by capitalViewModel.uiState.collectAsState()
 
-    // Reference analyticsViewModel here so Phase 6 screen slots in without changing NavHost signature.
-    @Suppress("UNUSED_EXPRESSION")
-    analyticsViewModel
-
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
@@ -293,38 +283,15 @@ private fun MainScaffold(
                 }
 
                 MainTab.ANALYTICS -> {
-                    // TODO(Phase 6): Replace with AnalyticsScreen
-                    TabPlaceholderScreen(
-                        title = "Analytics",
-                        subtitle = "Profit split, cost charts, and aging watchlist coming in Phase 6."
+                    AnalyticsScreen(
+                        analyticsViewModel = analyticsViewModel,
+                        inventoryViewModel = inventoryViewModel,
+                        authViewModel = authViewModel,
+                        poolTransactionCount = capitalState.transactions.size,
+                        onVehicleClick = onVehicleClick
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun TabPlaceholderScreen(
-    title: String,
-    subtitle: String
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }

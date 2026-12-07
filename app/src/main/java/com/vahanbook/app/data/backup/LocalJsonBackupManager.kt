@@ -25,12 +25,6 @@ import java.nio.file.StandardCopyOption
 class LocalJsonBackupManager(
     private val context: Context
 ) {
-    private val json = Json {
-        prettyPrint = true
-        encodeDefaults = true
-        ignoreUnknownKeys = true
-    }
-
     private val writeMutex = Mutex()
 
     private val _lastBackupTimestamp = MutableStateFlow(readExistingBackupTimestamp())
@@ -47,7 +41,7 @@ class LocalJsonBackupManager(
                 }
 
                 val tempFile = File(parentDir, BACKUP_TEMP_FILE_NAME)
-                val encodedJson = json.encodeToString(snapshot)
+                val encodedJson = encodeBackupJson(snapshot)
 
                 try {
                     FileOutputStream(tempFile).use { fos ->
@@ -83,42 +77,7 @@ class LocalJsonBackupManager(
                 IOException("Unable to open selected backup file")
             )
 
-            if (rawText.isBlank()) {
-                return@withContext Result.failure(
-                    IllegalArgumentException("Selected backup file is empty")
-                )
-            }
-
-            val rootElement = json.parseToJsonElement(rawText)
-            if (rootElement !is JsonObject ||
-                ("schemaVersion" !in rootElement &&
-                    "vehicles" !in rootElement &&
-                    "poolTransactions" !in rootElement)
-            ) {
-                return@withContext Result.failure(
-                    IllegalArgumentException("Invalid VahanBook backup JSON structure")
-                )
-            }
-
-            val snapshot = json.decodeFromJsonElement<BackupSnapshot>(rootElement)
-
-            if (snapshot.schemaVersion !in 1..BackupSnapshot.CURRENT_SCHEMA_VERSION) {
-                return@withContext Result.failure(
-                    IllegalArgumentException(
-                        "Unsupported backup schema version: ${snapshot.schemaVersion}"
-                    )
-                )
-            }
-
-            if (snapshot.vehicles.any { it.id.isBlank() } ||
-                snapshot.poolTransactions.any { it.id.isBlank() }
-            ) {
-                return@withContext Result.failure(
-                    IllegalArgumentException("Backup contains records with missing IDs")
-                )
-            }
-
-            Result.success(snapshot)
+            decodeAndValidateBackupJson(rawText)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -186,5 +145,60 @@ class LocalJsonBackupManager(
         private const val BACKUP_FOLDER_NAME = "VahanBook"
         private const val BACKUP_FILE_NAME = "vahanbook_backup.json"
         private const val BACKUP_TEMP_FILE_NAME = "vahanbook_backup.json.tmp"
+
+        private val backupJson = Json {
+            prettyPrint = true
+            encodeDefaults = true
+            ignoreUnknownKeys = true
+        }
+
+        internal fun encodeBackupJson(snapshot: BackupSnapshot): String {
+            return backupJson.encodeToString(snapshot)
+        }
+
+        internal fun decodeAndValidateBackupJson(rawText: String): Result<BackupSnapshot> {
+            return try {
+                if (rawText.isBlank()) {
+                    return Result.failure(
+                        IllegalArgumentException("Selected backup file is empty")
+                    )
+                }
+
+                val rootElement = backupJson.parseToJsonElement(rawText)
+                if (rootElement !is JsonObject ||
+                    ("schemaVersion" !in rootElement &&
+                        "vehicles" !in rootElement &&
+                        "poolTransactions" !in rootElement)
+                ) {
+                    return Result.failure(
+                        IllegalArgumentException("Invalid VahanBook backup JSON structure")
+                    )
+                }
+
+                val snapshot = backupJson.decodeFromJsonElement<BackupSnapshot>(rootElement)
+
+                if (snapshot.schemaVersion !in 1..BackupSnapshot.CURRENT_SCHEMA_VERSION) {
+                    return Result.failure(
+                        IllegalArgumentException(
+                            "Unsupported backup schema version: ${snapshot.schemaVersion}"
+                        )
+                    )
+                }
+
+                if (snapshot.vehicles.any { it.id.isBlank() } ||
+                    snapshot.poolTransactions.any { it.id.isBlank() }
+                ) {
+                    return Result.failure(
+                        IllegalArgumentException("Backup contains records with missing IDs")
+                    )
+                }
+
+                Result.success(snapshot)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Result.failure(e)
+            }
+        }
     }
 }
