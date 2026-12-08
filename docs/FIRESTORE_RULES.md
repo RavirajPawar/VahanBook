@@ -1,6 +1,6 @@
 # VahanBook — Firestore Security Rules
 
-VahanBook shares the **`smaran`** Firebase project and uses a **Shared Partner Workspace** model with invite-only Firebase Email/Password authentication. Both partners share full CRUD access to `vehicles/{vehicleId}` and `pool_transactions/{txId}`, while Smaran's `users/{userId}/tasks/{taskId}` remains strictly isolated per user and all other paths are denied by default.
+VahanBook shares the **`smaran`** Firebase project and uses a **Shared Partner Workspace** model with invite-only Firebase Email/Password authentication. Both partners share full CRUD access to `vehicles/{vehicleId}`, `pool_transactions/{txId}`, `partner_profiles/{uid}`, and `vahanbook_config/{docId}`, while Smaran's `users/{userId}/tasks/{taskId}` remains strictly isolated per user and all other paths are denied by default.
 
 ## Production Rules (`firestore.rules`)
 
@@ -26,6 +26,14 @@ service cloud.firestore {
     }
 
     match /pool_transactions/{txId} {
+      allow read, write: if isVahanBookPartner();
+    }
+
+    match /partner_profiles/{uid} {
+      allow read, write: if isVahanBookPartner();
+    }
+
+    match /vahanbook_config/{docId} {
       allow read, write: if isVahanBookPartner();
     }
 
