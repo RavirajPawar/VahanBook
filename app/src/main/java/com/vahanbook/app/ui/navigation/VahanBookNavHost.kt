@@ -242,6 +242,13 @@ private fun MainScaffold(
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.INVENTORY) }
     val capitalState by capitalViewModel.uiState.collectAsState()
+    val authState by authViewModel.uiState.collectAsState()
+
+    LaunchedEffect(authState.userEmail, authState.isAuthenticated, authState.isUnlocked) {
+        if (authState.isAuthenticated && authState.isUnlocked) {
+            inventoryViewModel.ensureCurrentPartnerProfile()
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

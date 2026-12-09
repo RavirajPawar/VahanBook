@@ -125,6 +125,10 @@ object Formatters {
         }
     }
 
+    fun sanitizeVehicleNumber(raw: String): String {
+        return raw.filter { it.isLetterOrDigit() }.uppercase(Locale.ROOT)
+    }
+
     private fun createInrNumberFormat(includeDecimals: Boolean): NumberFormat {
         return NumberFormat.getNumberInstance(IN_LOCALE).apply {
             roundingMode = RoundingMode.HALF_UP

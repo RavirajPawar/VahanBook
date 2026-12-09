@@ -42,6 +42,7 @@ import com.vahanbook.app.util.Formatters
 @Composable
 fun MarkAsSoldDialog(
     vehicle: Vehicle,
+    partnerCount: Int = 2,
     isSaving: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (soldDate: Long, soldPrice: Double) -> Unit
@@ -133,7 +134,8 @@ fun MarkAsSoldDialog(
 
                 if (parsedPrice != null && parsedPrice > 0.0) {
                     val netProfit = parsedPrice - vehicle.totalCost
-                    val partnerShare = netProfit / 2.0
+                    val safePartnerCount = partnerCount.coerceAtLeast(1)
+                    val partnerShare = netProfit / safePartnerCount
                     val profitColor = if (netProfit >= 0.0) {
                         VahanBookColors.ProfitGreen
                     } else {
@@ -166,7 +168,7 @@ fun MarkAsSoldDialog(
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "50/50 Share: ${Formatters.formatSignedInr(partnerShare)} each",
+                                text = "Equal Share (÷ $safePartnerCount ${if (safePartnerCount == 1) "partner" else "partners"}): ${Formatters.formatSignedInr(partnerShare)} each",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = profitColor
                             )

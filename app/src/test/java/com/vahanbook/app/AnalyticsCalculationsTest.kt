@@ -1,6 +1,9 @@
 package com.vahanbook.app
 
 import com.vahanbook.app.data.model.AnalyticsTimeRange
+import com.vahanbook.app.data.model.PartnerProfile
+import com.vahanbook.app.data.model.PoolTransaction
+import com.vahanbook.app.data.model.PoolTxType
 import com.vahanbook.app.data.model.Vehicle
 import com.vahanbook.app.data.model.VehicleStatus
 import com.vahanbook.app.ui.analytics.AnalyticsViewModel
@@ -68,7 +71,8 @@ class AnalyticsCalculationsTest {
             brand = "Bajaj",
             model = "Pulsar 150",
             buyDate = istMillis(2025, 11, 20),
-            buyPrice = 55_000.0,
+            buyPrice = 53_500.0,
+            transferCost = 1_500.0,
             status = VehicleStatus.SOLD,
             soldDate = istMillis(2025, 12, 10),
             soldPrice = 65_000.0
@@ -112,8 +116,11 @@ class AnalyticsCalculationsTest {
         )
 
         // Total Profit = 8,000 + 4,000 - 2,000 + 10,000 = 20,000
-        assertEquals(20_000.0, result.totalProfit, 0.001)
-        assertEquals(10_000.0, result.partnerShareEach, 0.001)
+        assertEquals(20_000.0, result.grossVehicleProfit, 0.001)
+        assertEquals(0.0, result.miscExpenses, 0.001)
+        assertEquals(20_000.0, result.netProfit, 0.001)
+        assertEquals(1, result.partnerCount)
+        assertEquals(20_000.0, result.sharePerPartner, 0.001)
         assertEquals(4, result.soldCount)
         assertEquals(3, result.activeStockCount)
         assertEquals(5_000.0, result.avgProfitPerVehicle, 0.001)
@@ -130,9 +137,10 @@ class AnalyticsCalculationsTest {
         assertEquals(listOf("a3", "a2"), result.agingWatchlist.map { it.id })
 
         // Cost breakdown across ALL vehicles in ALL_TIME
-        assertEquals(406_000.0, result.costBreakdown.buyPrice, 0.001)
+        assertEquals(404_500.0, result.costBreakdown.buyPrice, 0.001)
         assertEquals(10_500.0, result.costBreakdown.repairCost, 0.001)
         assertEquals(1_500.0, result.costBreakdown.rtoPaperCost, 0.001)
+        assertEquals(1_500.0, result.costBreakdown.transferCost, 0.001)
         assertEquals(500.0, result.costBreakdown.rentCost, 0.001)
         assertEquals(500.0, result.costBreakdown.otherCost, 0.001)
         assertEquals(419_000.0, result.costBreakdown.total, 0.001)
@@ -167,8 +175,9 @@ class AnalyticsCalculationsTest {
 
         assertEquals(AnalyticsTimeRange.THIS_MONTH, result.timeRange)
         assertEquals(2, result.soldCount)
-        assertEquals(12_000.0, result.totalProfit, 0.001)
-        assertEquals(6_000.0, result.partnerShareEach, 0.001)
+        assertEquals(12_000.0, result.grossVehicleProfit, 0.001)
+        assertEquals(12_000.0, result.netProfit, 0.001)
+        assertEquals(12_000.0, result.sharePerPartner, 0.001)
         assertEquals(6_000.0, result.avgProfitPerVehicle, 0.001)
         assertEquals(15.0, result.avgDaysToSell, 0.001)
 
@@ -186,7 +195,7 @@ class AnalyticsCalculationsTest {
             nowMillis = nowMillis
         )
         assertEquals(3, last3Months.soldCount)
-        assertEquals(10_000.0, last3Months.totalProfit, 0.001)
+        assertEquals(10_000.0, last3Months.netProfit, 0.001)
 
         val thisYear = AnalyticsViewModel.computeAnalytics(
             vehicles = sampleVehicles(),
@@ -194,6 +203,104 @@ class AnalyticsCalculationsTest {
             nowMillis = nowMillis
         )
         assertEquals(3, thisYear.soldCount)
-        assertEquals(10_000.0, thisYear.totalProfit, 0.001)
+        assertEquals(10_000.0, thisYear.netProfit, 0.001)
+    }
+
+    @Test
+    fun miscDeductionAndPartnerBreakdowns_filterByRangeAndSplitAcrossPartners() {
+        val vehicles = listOf(
+            Vehicle(
+                id = "v1",
+                brand = "Hero",
+                model = "Splendor Plus",
+                buyDate = istMillis(2026, 6, 1),
+                buyPrice = 100_000.0,
+                status = VehicleStatus.SOLD,
+                soldDate = istMillis(2026, 6, 10),
+                soldPrice = 135_000.0 // +35,000 in June
+            )
+        )
+        val transactions = listOf(
+            // June misc expense (included in THIS_MONTH and ALL_TIME)
+            PoolTransaction(
+                id = "m1",
+                type = PoolTxType.MISC_EXPENSE,
+                amount = 5_000.0,
+                date = istMillis(2026, 6, 12)
+            ),
+            // May misc expense (included in ALL_TIME, excluded from THIS_MONTH)
+            PoolTransaction(
+                id = "m2",
+                type = PoolTxType.MISC_EXPENSE,
+                amount = 3_000.0,
+                date = istMillis(2026, 5, 10)
+            ),
+            // June payout to Raviraj
+            PoolTransaction(
+                id = "p1",
+                type = PoolTxType.PROFIT_PAYOUT,
+                amount = 10_000.0,
+                partnerUid = "uid-r",
+                partnerName = "Raviraj",
+                date = istMillis(2026, 6, 15)
+            )
+        )
+        val twoPartners = listOf(
+            PartnerProfile(uid = "uid-r", name = "Raviraj", email = "raviraj@vahanbook.app"),
+            PartnerProfile(uid = "uid-i", name = "Imran", email = "imran@vahanbook.app")
+        )
+
+        val juneOnly = AnalyticsViewModel.computeAnalytics(
+            vehicles = vehicles,
+            poolTransactions = transactions,
+            partnerProfiles = twoPartners,
+            timeRange = AnalyticsTimeRange.THIS_MONTH,
+            nowMillis = nowMillis
+        )
+        assertEquals(35_000.0, juneOnly.grossVehicleProfit, 0.001)
+        assertEquals(5_000.0, juneOnly.miscExpenses, 0.001)
+        assertEquals(30_000.0, juneOnly.netProfit, 0.001)
+        assertEquals(2, juneOnly.partnerCount)
+        assertEquals(15_000.0, juneOnly.sharePerPartner, 0.001)
+
+        val raviraj = juneOnly.partnerBreakdowns.first { it.uid == "uid-r" }
+        assertEquals(15_000.0, raviraj.shareEarned, 0.001)
+        assertEquals(10_000.0, raviraj.paidOut, 0.001)
+        assertEquals(5_000.0, raviraj.pending, 0.001)
+
+        val imran = juneOnly.partnerBreakdowns.first { it.uid == "uid-i" }
+        assertEquals(15_000.0, imran.shareEarned, 0.001)
+        assertEquals(0.0, imran.paidOut, 0.001)
+        assertEquals(15_000.0, imran.pending, 0.001)
+
+        // 3 partners equal split in THIS_MONTH
+        val threePartners = twoPartners + PartnerProfile(
+            uid = "uid-a",
+            name = "Amit",
+            email = "amit@vahanbook.app"
+        )
+        val threePartnerJune = AnalyticsViewModel.computeAnalytics(
+            vehicles = vehicles,
+            poolTransactions = transactions,
+            partnerProfiles = threePartners,
+            timeRange = AnalyticsTimeRange.THIS_MONTH,
+            nowMillis = nowMillis
+        )
+        assertEquals(3, threePartnerJune.partnerCount)
+        assertEquals(10_000.0, threePartnerJune.sharePerPartner, 0.001)
+        assertEquals(0.0, threePartnerJune.partnerBreakdowns.first { it.uid == "uid-r" }.pending, 0.001)
+        assertEquals(10_000.0, threePartnerJune.partnerBreakdowns.first { it.uid == "uid-a" }.pending, 0.001)
+
+        // ALL_TIME includes May's ₹3,000 misc too -> 35k - 8k = 27k
+        val allTime = AnalyticsViewModel.computeAnalytics(
+            vehicles = vehicles,
+            poolTransactions = transactions,
+            partnerProfiles = twoPartners,
+            timeRange = AnalyticsTimeRange.ALL_TIME,
+            nowMillis = nowMillis
+        )
+        assertEquals(8_000.0, allTime.miscExpenses, 0.001)
+        assertEquals(27_000.0, allTime.netProfit, 0.001)
+        assertEquals(13_500.0, allTime.sharePerPartner, 0.001)
     }
 }

@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.vahanbook.app.data.model.AgingTier
 import com.vahanbook.app.data.model.Vehicle
 import com.vahanbook.app.data.model.VehicleStatus
+import com.vahanbook.app.data.model.resolvePartnerDisplayName
 import com.vahanbook.app.ui.inventory.InventoryViewModel
 import com.vahanbook.app.ui.theme.VahanBookColors
 import com.vahanbook.app.util.Formatters
@@ -214,7 +215,10 @@ fun VehicleDetailScreen(
                         }
                     }
 
-                    UnitEconomicsCard(vehicle = vehicle)
+                    UnitEconomicsCard(
+                        vehicle = vehicle,
+                        partnerCount = uiState.partnerProfiles.size.coerceAtLeast(1)
+                    )
 
                     if (vehicle.remarks.isNotBlank()) {
                         ElevatedCard(
@@ -239,10 +243,18 @@ fun VehicleDetailScreen(
                         }
                     }
 
+                    val addedByName = resolvePartnerDisplayName(
+                        emailOrName = vehicle.createdBy,
+                        profiles = uiState.partnerProfiles
+                    )
+                    val updatedByName = resolvePartnerDisplayName(
+                        emailOrName = vehicle.updatedBy,
+                        profiles = uiState.partnerProfiles
+                    )
                     Text(
                         text = buildString {
-                            append("Added by ${vehicle.createdBy.ifBlank { "Partner" }}")
-                            append(" • Updated by ${vehicle.updatedBy.ifBlank { "Partner" }}")
+                            append("Added by $addedByName")
+                            append(" • Updated by $updatedByName")
                             if (vehicle.updatedAt > 0L) {
                                 append(" on ${Formatters.formatDateTime(vehicle.updatedAt)}")
                             }
@@ -279,6 +291,7 @@ fun VehicleDetailScreen(
     if (showMarkAsSoldDialog && vehicle != null) {
         MarkAsSoldDialog(
             vehicle = vehicle,
+            partnerCount = uiState.partnerProfiles.size.coerceAtLeast(1),
             isSaving = uiState.isSaving,
             onDismiss = { showMarkAsSoldDialog = false },
             onConfirm = { soldDate, soldPrice ->
@@ -294,8 +307,10 @@ fun VehicleDetailScreen(
             onDismissRequest = { if (!uiState.isSaving) showDeleteDialog = false },
             title = { Text("Delete Vehicle?") },
             text = {
+                val formattedReg = Formatters.sanitizeVehicleNumber(vehicle.vehicleNumber)
+                    .ifBlank { "NO REG" }
                 Text(
-                    "Remove ${vehicle.brand} ${vehicle.model} (${vehicle.vehicleNumber}) permanently from the shared ledger?"
+                    "Remove ${vehicle.brand} ${vehicle.model} ($formattedReg) permanently from the shared ledger?"
                 )
             },
             confirmButton = {
@@ -349,8 +364,9 @@ private fun VehicleHeroCard(vehicle: Vehicle) {
                     shape = MaterialTheme.shapes.extraSmall,
                     color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
+                    val formattedReg = Formatters.sanitizeVehicleNumber(vehicle.vehicleNumber)
                     Text(
-                        text = vehicle.vehicleNumber.ifBlank { "NO REG" },
+                        text = formattedReg.ifBlank { "NO REG" },
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = FontFamily.Monospace
                         ),
@@ -483,7 +499,10 @@ private fun DetailDaysHeldPill(vehicle: Vehicle) {
 }
 
 @Composable
-private fun UnitEconomicsCard(vehicle: Vehicle) {
+private fun UnitEconomicsCard(
+    vehicle: Vehicle,
+    partnerCount: Int
+) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.elevatedCardColors(
@@ -508,6 +527,7 @@ private fun UnitEconomicsCard(vehicle: Vehicle) {
             EconomicsRow("Buy Price", Formatters.formatInr(vehicle.buyPrice))
             EconomicsRow("Repair Cost", Formatters.formatInr(vehicle.repairCost))
             EconomicsRow("RTO & Paper Cost", Formatters.formatInr(vehicle.rtoPaperCost))
+            EconomicsRow("Transfer Cost", Formatters.formatInr(vehicle.transferCost))
             EconomicsRow("Rent Cost", Formatters.formatInr(vehicle.rentCost))
             EconomicsRow("Other Cost", Formatters.formatInr(vehicle.otherCost))
 
@@ -535,7 +555,7 @@ private fun UnitEconomicsCard(vehicle: Vehicle) {
                 }
 
                 val profit = vehicle.netProfit
-                val share = vehicle.partnerShare
+                val share = vehicle.equalPartnerShare(partnerCount)
                 if (profit != null && share != null) {
                     val profitColor = if (profit >= 0.0) {
                         VahanBookColors.ProfitGreen
@@ -547,6 +567,7 @@ private fun UnitEconomicsCard(vehicle: Vehicle) {
                     } else {
                         null
                     }
+                    val safeCount = partnerCount.coerceAtLeast(1)
 
                     Spacer(modifier = Modifier.height(6.dp))
 
@@ -599,28 +620,12 @@ private fun UnitEconomicsCard(vehicle: Vehicle) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "My Share (50%)",
+                                    text = "Equal Share (÷ $safeCount ${if (safeCount == 1) "partner" else "partners"})",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = profitColor
                                 )
                                 Text(
-                                    text = Formatters.formatSignedInr(share),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = profitColor
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Partner Share (50%)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = profitColor
-                                )
-                                Text(
-                                    text = Formatters.formatSignedInr(share),
+                                    text = "${Formatters.formatSignedInr(share)} each",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = profitColor
@@ -645,6 +650,7 @@ private fun UnitEconomicsCard(vehicle: Vehicle) {
                     } else {
                         VahanBookColors.LossRed
                     }
+                    val safeCount = partnerCount.coerceAtLeast(1)
                     Spacer(modifier = Modifier.height(6.dp))
                     Surface(
                         shape = MaterialTheme.shapes.medium,
@@ -672,7 +678,7 @@ private fun UnitEconomicsCard(vehicle: Vehicle) {
                                 )
                             }
                             Text(
-                                text = "Est. 50/50 Share: ${Formatters.formatSignedInr(estProfit / 2.0)} each",
+                                text = "Est. Equal Share (÷ $safeCount ${if (safeCount == 1) "partner" else "partners"}): ${Formatters.formatSignedInr(estProfit / safeCount)} each",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = estColor
                             )

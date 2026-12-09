@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.vahanbook.app.data.model.BackupSnapshot
 import com.vahanbook.app.data.model.CapitalSummary
+import com.vahanbook.app.data.model.PartnerProfile
 import com.vahanbook.app.data.model.Vehicle
 import com.vahanbook.app.data.model.VehicleStatus
 import com.vahanbook.app.data.repository.VahanBookRepository
@@ -27,9 +28,12 @@ enum class InventorySortOption(val displayName: String) {
 data class InventoryUiState(
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
+    val isSavingProfile: Boolean = false,
     val allVehicles: List<Vehicle> = emptyList(),
     val filteredVehicles: List<Vehicle> = emptyList(),
     val capitalSummary: CapitalSummary = CapitalSummary(),
+    val partnerProfiles: List<PartnerProfile> = emptyList(),
+    val availableBrands: List<String> = VahanBookRepository.DEFAULT_BRANDS,
     val selectedStatusFilter: VehicleStatus? = null,
     val sortOption: InventorySortOption = InventorySortOption.NEWEST_BOUGHT,
     val searchQuery: String = "",
@@ -83,53 +87,98 @@ class InventoryViewModel(
                     }
                 }
 
-            combine(
+            val profilesFlow = repository.observePartnerProfiles()
+                .catch { emit(emptyList()) }
+
+            val brandsFlow = repository.observeAvailableBrands()
+                .catch { emit(VahanBookRepository.DEFAULT_BRANDS) }
+
+            val dataTripleFlow = combine(
                 vehiclesFlow,
                 summaryFlow,
+                profilesFlow,
+                brandsFlow
+            ) { vehicles, summary, profiles, brands ->
+                DataSnapshot(vehicles, summary, profiles, brands)
+            }
+
+            combine(
+                dataTripleFlow,
                 statusFilterFlow,
                 sortOptionFlow,
                 searchQueryFlow,
                 repository.lastBackupTimestamp
-            ) { values ->
-                @Suppress("UNCHECKED_CAST")
-                val vehicles = values[0] as List<Vehicle>
-                val summary = values[1] as CapitalSummary
-                val statusFilter = values[2] as VehicleStatus?
-                val sortOption = values[3] as InventorySortOption
-                val query = values[4] as String
-                val backupTs = values[5] as Long?
-
+            ) { data, statusFilter, sortOption, query, backupTs ->
                 val filtered = filterAndSortVehicles(
-                    vehicles = vehicles,
+                    vehicles = data.vehicles,
                     statusFilter = statusFilter,
                     sortOption = sortOption,
                     searchQuery = query
                 )
                 val counts = mapOf(
-                    null to vehicles.size,
-                    VehicleStatus.IN_REPAIR to vehicles.count { it.status == VehicleStatus.IN_REPAIR },
-                    VehicleStatus.IN_STOCK to vehicles.count { it.status == VehicleStatus.IN_STOCK },
-                    VehicleStatus.SOLD to vehicles.count { it.status == VehicleStatus.SOLD }
+                    null to data.vehicles.size,
+                    VehicleStatus.IN_REPAIR to data.vehicles.count { it.status == VehicleStatus.IN_REPAIR },
+                    VehicleStatus.IN_STOCK to data.vehicles.count { it.status == VehicleStatus.IN_STOCK },
+                    VehicleStatus.SOLD to data.vehicles.count { it.status == VehicleStatus.SOLD }
                 )
 
-                Triple(filtered, counts, Triple(vehicles, summary, backupTs))
-            }.collect { (filtered, counts, extra) ->
-                val (vehicles, summary, backupTs) = extra
+                UiCombinedSnapshot(
+                    data = data,
+                    filteredVehicles = filtered,
+                    statusCounts = counts,
+                    backupTimestamp = backupTs
+                )
+            }.collect { combined ->
                 _uiState.update { current ->
                     current.copy(
                         isLoading = false,
-                        allVehicles = vehicles,
-                        filteredVehicles = filtered,
-                        capitalSummary = summary,
+                        allVehicles = combined.data.vehicles,
+                        filteredVehicles = combined.filteredVehicles,
+                        capitalSummary = combined.data.summary,
+                        partnerProfiles = combined.data.profiles,
+                        availableBrands = combined.data.brands,
                         selectedStatusFilter = statusFilterFlow.value,
                         sortOption = sortOptionFlow.value,
                         searchQuery = searchQueryFlow.value,
-                        statusCounts = counts,
-                        lastBackupTimestamp = backupTs,
+                        statusCounts = combined.statusCounts,
+                        lastBackupTimestamp = combined.backupTimestamp,
                         backupFileSizeBytes = repository.getBackupFileSizeBytes()
                     )
                 }
             }
+        }
+    }
+
+    fun ensureCurrentPartnerProfile() {
+        viewModelScope.launch {
+            repository.ensureCurrentPartnerProfile()
+        }
+    }
+
+    fun savePartnerProfile(name: String, phone: String, onSuccess: () -> Unit = {}) {
+        if (_uiState.value.isSavingProfile) return
+        _uiState.update { it.copy(isSavingProfile = true, errorMessage = null, statusMessage = null) }
+
+        viewModelScope.launch {
+            repository.savePartnerProfile(name = name, phone = phone)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSavingProfile = false,
+                            backupFileSizeBytes = repository.getBackupFileSizeBytes(),
+                            statusMessage = "Profile updated."
+                        )
+                    }
+                    onSuccess()
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isSavingProfile = false,
+                            errorMessage = error.message ?: "Unable to update profile."
+                        )
+                    }
+                }
         }
     }
 
@@ -364,6 +413,20 @@ class InventoryViewModel(
                 filtered.sortedByDescending { it.totalCost }
         }
     }
+
+    private data class DataSnapshot(
+        val vehicles: List<Vehicle>,
+        val summary: CapitalSummary,
+        val profiles: List<PartnerProfile>,
+        val brands: List<String>
+    )
+
+    private data class UiCombinedSnapshot(
+        val data: DataSnapshot,
+        val filteredVehicles: List<Vehicle>,
+        val statusCounts: Map<VehicleStatus?, Int>,
+        val backupTimestamp: Long?
+    )
 
     companion object {
         fun provideFactory(repository: VahanBookRepository): ViewModelProvider.Factory =

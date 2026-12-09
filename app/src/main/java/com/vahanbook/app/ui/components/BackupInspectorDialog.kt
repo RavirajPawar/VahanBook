@@ -212,6 +212,14 @@ fun BackupInspectorDialog(
                                 "Pool Entries",
                                 pendingRestoreSnapshot.poolTransactions.size.toString()
                             )
+                            if (pendingRestoreSnapshot.partnerProfiles.isNotEmpty() ||
+                                pendingRestoreSnapshot.customBrands.isNotEmpty()
+                            ) {
+                                MetadataRow(
+                                    "Profiles / Brands",
+                                    "${pendingRestoreSnapshot.partnerProfiles.size} profiles • ${pendingRestoreSnapshot.customBrands.size} brands"
+                                )
+                            }
                             MetadataRow(
                                 "Exported By",
                                 pendingRestoreSnapshot.exportedBy.ifBlank { "Unknown" }

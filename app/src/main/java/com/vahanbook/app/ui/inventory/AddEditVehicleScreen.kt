@@ -1,7 +1,6 @@
 package com.vahanbook.app.ui.inventory
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,9 +22,12 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,20 +62,10 @@ import androidx.compose.ui.unit.dp
 import com.vahanbook.app.data.model.Vehicle
 import com.vahanbook.app.data.model.VehicleStatus
 import com.vahanbook.app.data.model.VehicleType
+import com.vahanbook.app.ui.components.MonthYearPickerDialog
 import com.vahanbook.app.ui.components.VahanDatePickerDialog
 import com.vahanbook.app.ui.theme.VahanBookColors
 import com.vahanbook.app.util.Formatters
-import java.util.Locale
-
-private val QUICK_BRANDS = listOf(
-    "Hero",
-    "Honda",
-    "TVS",
-    "Bajaj",
-    "Suzuki",
-    "Yamaha",
-    "Royal Enfield"
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +95,7 @@ fun AddEditVehicleScreen(
     var buyPriceInput by rememberSaveable { mutableStateOf("") }
     var repairCostInput by rememberSaveable { mutableStateOf("") }
     var rtoCostInput by rememberSaveable { mutableStateOf("") }
+    var transferCostInput by rememberSaveable { mutableStateOf("") }
     var rentCostInput by rememberSaveable { mutableStateOf("") }
     var otherCostInput by rememberSaveable { mutableStateOf("") }
 
@@ -120,6 +113,8 @@ fun AddEditVehicleScreen(
     var buyPriceError by remember { mutableStateOf<String?>(null) }
     var soldPriceError by remember { mutableStateOf<String?>(null) }
 
+    var brandDropdownExpanded by remember { mutableStateOf(false) }
+    var showMonthYearPicker by remember { mutableStateOf(false) }
     var showBuyDatePicker by remember { mutableStateOf(false) }
     var showSoldDatePicker by remember { mutableStateOf(false) }
 
@@ -128,7 +123,7 @@ fun AddEditVehicleScreen(
             brand = existingVehicle.brand
             model = existingVehicle.model
             monthYear = existingVehicle.monthYear
-            vehicleNumber = existingVehicle.vehicleNumber
+            vehicleNumber = Formatters.sanitizeVehicleNumber(existingVehicle.vehicleNumber)
             boughtFrom = existingVehicle.boughtFrom
             buyDateMillis = if (existingVehicle.buyDate > 0L) {
                 existingVehicle.buyDate
@@ -138,6 +133,7 @@ fun AddEditVehicleScreen(
             buyPriceInput = formatEditableAmount(existingVehicle.buyPrice)
             repairCostInput = formatEditableOptionalAmount(existingVehicle.repairCost)
             rtoCostInput = formatEditableOptionalAmount(existingVehicle.rtoPaperCost)
+            transferCostInput = formatEditableOptionalAmount(existingVehicle.transferCost)
             rentCostInput = formatEditableOptionalAmount(existingVehicle.rentCost)
             otherCostInput = formatEditableOptionalAmount(existingVehicle.otherCost)
             status = existingVehicle.status
@@ -157,12 +153,22 @@ fun AddEditVehicleScreen(
         }
     }
 
+    val filteredBrands = remember(brand, uiState.availableBrands) {
+        val query = brand.trim()
+        if (query.isEmpty()) {
+            uiState.availableBrands
+        } else {
+            uiState.availableBrands.filter { it.contains(query, ignoreCase = true) }
+        }
+    }
+
     val buyPrice = parseAmount(buyPriceInput)
     val repairCost = parseAmount(repairCostInput)
     val rtoCost = parseAmount(rtoCostInput)
+    val transferCost = parseAmount(transferCostInput)
     val rentCost = parseAmount(rentCostInput)
     val otherCost = parseAmount(otherCostInput)
-    val totalLandedCost = buyPrice + repairCost + rtoCost + rentCost + otherCost
+    val totalLandedCost = buyPrice + repairCost + rtoCost + transferCost + rentCost + otherCost
     val targetPrice = parseAmount(targetPriceInput)
     val soldPrice = soldPriceInput.trim().toDoubleOrNull()
 
@@ -177,7 +183,7 @@ fun AddEditVehicleScreen(
             isValid = false
         }
         if (monthYear.isBlank()) {
-            monthYearError = "Month-Year is required (e.g., Apr 2021)"
+            monthYearError = "Select Month-Year"
             isValid = false
         }
         if (vehicleNumber.isBlank()) {
@@ -200,18 +206,20 @@ fun AddEditVehicleScreen(
         }
 
         if (isValid) {
+            val formattedReg = Formatters.sanitizeVehicleNumber(vehicleNumber)
             val payload = Vehicle(
                 id = existingVehicle?.id.orEmpty(),
                 vehicleType = existingVehicle?.vehicleType ?: VehicleType.TWO_WHEELER,
                 brand = brand.trim(),
                 model = model.trim(),
                 monthYear = monthYear.trim(),
-                vehicleNumber = vehicleNumber.trim().uppercase(Locale.ROOT),
+                vehicleNumber = formattedReg,
                 buyDate = buyDateMillis,
                 boughtFrom = boughtFrom.trim(),
                 buyPrice = parsedBuy ?: 0.0,
                 repairCost = repairCost,
                 rtoPaperCost = rtoCost,
+                transferCost = transferCost,
                 rentCost = rentCost,
                 otherCost = otherCost,
                 status = status,
@@ -274,41 +282,55 @@ fun AddEditVehicleScreen(
         ) {
             SectionHeader(number = "1", title = "Vehicle Identity")
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ExposedDropdownMenuBox(
+                expanded = brandDropdownExpanded && filteredBrands.isNotEmpty(),
+                onExpandedChange = { brandDropdownExpanded = it }
             ) {
-                QUICK_BRANDS.forEach { preset ->
-                    FilterChip(
-                        selected = brand.equals(preset, ignoreCase = true),
-                        onClick = {
-                            brand = preset
-                            brandError = null
-                        },
-                        label = { Text(preset) }
-                    )
+                OutlinedTextField(
+                    value = brand,
+                    onValueChange = {
+                        brand = it
+                        brandError = null
+                        brandDropdownExpanded = true
+                    },
+                    label = { Text("Brand *") },
+                    placeholder = { Text("Select or type custom brand") },
+                    supportingText = brandError?.let { err -> { Text(err) } }
+                        ?: { Text("Pick from list or type a new brand to save for both partners") },
+                    isError = brandError != null,
+                    singleLine = true,
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(
+                            expanded = brandDropdownExpanded && filteredBrands.isNotEmpty()
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                )
+
+                if (filteredBrands.isNotEmpty()) {
+                    ExposedDropdownMenu(
+                        expanded = brandDropdownExpanded,
+                        onDismissRequest = { brandDropdownExpanded = false }
+                    ) {
+                        filteredBrands.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option) },
+                                onClick = {
+                                    brand = option
+                                    brandError = null
+                                    brandDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
                 }
             }
-
-            OutlinedTextField(
-                value = brand,
-                onValueChange = {
-                    brand = it
-                    brandError = null
-                },
-                label = { Text("Brand *") },
-                placeholder = { Text("e.g., Hero") },
-                isError = brandError != null,
-                supportingText = brandError?.let { err -> { Text(err) } },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Words,
-                    imeAction = ImeAction.Next
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
 
             OutlinedTextField(
                 value = model,
@@ -332,32 +354,44 @@ fun AddEditVehicleScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
-                    value = monthYear,
-                    onValueChange = {
-                        monthYear = it
-                        monthYearError = null
-                    },
-                    label = { Text("Mfg Month-Year *") },
-                    placeholder = { Text("Apr 2021") },
-                    isError = monthYearError != null,
-                    supportingText = monthYearError?.let { err -> { Text(err) } },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Next
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { showMonthYearPicker = true }
+                ) {
+                    OutlinedTextField(
+                        value = monthYear,
+                        onValueChange = {},
+                        label = { Text("Mfg Month-Year *") },
+                        placeholder = { Text("MM-YYYY") },
+                        readOnly = true,
+                        enabled = false,
+                        isError = monthYearError != null,
+                        supportingText = monthYearError?.let { err -> { Text(err) } },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.CalendarMonth,
+                                contentDescription = "Select month and year"
+                            )
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable { showMonthYearPicker = true }
+                    )
+                }
 
                 OutlinedTextField(
                     value = vehicleNumber,
                     onValueChange = {
-                        vehicleNumber = it.uppercase(Locale.ROOT)
+                        vehicleNumber = Formatters.sanitizeVehicleNumber(it)
                         regNumberError = null
                     },
                     label = { Text("Vehicle No *") },
-                    placeholder = { Text("MH-09-AB-1234") },
+                    placeholder = { Text("MH09GC1111") },
                     isError = regNumberError != null,
                     supportingText = regNumberError?.let { err -> { Text(err) } },
                     singleLine = true,
@@ -429,18 +463,24 @@ fun AddEditVehicleScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 CurrencyTextField(
+                    value = transferCostInput,
+                    onValueChange = { transferCostInput = it },
+                    label = "Transfer Cost",
+                    modifier = Modifier.weight(1f)
+                )
+                CurrencyTextField(
                     value = rentCostInput,
                     onValueChange = { rentCostInput = it },
                     label = "Rent Cost",
                     modifier = Modifier.weight(1f)
                 )
-                CurrencyTextField(
-                    value = otherCostInput,
-                    onValueChange = { otherCostInput = it },
-                    label = "Other Cost",
-                    modifier = Modifier.weight(1f)
-                )
             }
+
+            CurrencyTextField(
+                value = otherCostInput,
+                onValueChange = { otherCostInput = it },
+                label = "Other Cost"
+            )
 
             ElevatedCard(
                 colors = CardDefaults.elevatedCardColors(
@@ -515,7 +555,8 @@ fun AddEditVehicleScreen(
 
                 if (soldPrice != null && soldPrice > 0.0) {
                     val previewProfit = soldPrice - totalLandedCost
-                    val shareEach = previewProfit / 2.0
+                    val partnerCount = uiState.partnerProfiles.size.coerceAtLeast(1)
+                    val shareEach = previewProfit / partnerCount
                     val profitColor = if (previewProfit >= 0.0) {
                         VahanBookColors.ProfitGreen
                     } else {
@@ -545,7 +586,7 @@ fun AddEditVehicleScreen(
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "50/50 Partner Share: ${Formatters.formatSignedInr(shareEach)} each",
+                                text = "Equal Share (÷ $partnerCount ${if (partnerCount == 1) "partner" else "partners"}): ${Formatters.formatSignedInr(shareEach)} each",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = profitColor
                             )
@@ -594,6 +635,17 @@ fun AddEditVehicleScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showMonthYearPicker) {
+        MonthYearPickerDialog(
+            initialMonthYear = monthYear,
+            onMonthYearSelected = {
+                monthYear = it
+                monthYearError = null
+            },
+            onDismiss = { showMonthYearPicker = false }
+        )
     }
 
     if (showBuyDatePicker) {

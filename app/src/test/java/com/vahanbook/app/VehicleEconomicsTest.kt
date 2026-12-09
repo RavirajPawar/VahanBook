@@ -19,31 +19,36 @@ class VehicleEconomicsTest {
             .toEpochMilli()
 
     @Test
-    fun totalCost_sumsAllFiveCostComponents() {
+    fun totalCost_sumsAllSixCostComponentsIncludingTransferCost() {
         val vehicle = Vehicle(
             id = "v1",
             buyPrice = 42_000.0,
             repairCost = 2_500.0,
             rtoPaperCost = 1_200.0,
+            transferCost = 1_500.0,
             rentCost = 500.0,
             otherCost = 300.0
         )
 
-        assertEquals(46_500.0, vehicle.totalCost, 0.001)
+        assertEquals(48_000.0, vehicle.totalCost, 0.001)
     }
 
     @Test
-    fun netProfitAndPartnerShare_calculatedCorrectlyWhenSold() {
+    fun netProfitAndEqualPartnerShare_calculatedCorrectlyWhenSold() {
         val profitable = Vehicle(
             id = "v1",
             buyPrice = 40_000.0,
             repairCost = 3_000.0,
             rtoPaperCost = 1_000.0,
+            transferCost = 1_000.0,
             status = VehicleStatus.SOLD,
-            soldPrice = 52_000.0
+            soldPrice = 54_000.0
         )
-        assertEquals(8_000.0, profitable.netProfit!!, 0.001)
-        assertEquals(4_000.0, profitable.partnerShare!!, 0.001)
+        assertEquals(9_000.0, profitable.netProfit!!, 0.001)
+        assertEquals(4_500.0, profitable.equalPartnerShare(2)!!, 0.001)
+        assertEquals(3_000.0, profitable.equalPartnerShare(3)!!, 0.001)
+        assertEquals(9_000.0, profitable.equalPartnerShare(1)!!, 0.001)
+        assertEquals(9_000.0, profitable.equalPartnerShare(0)!!, 0.001)
 
         val lossMaker = Vehicle(
             id = "v2",
@@ -53,11 +58,11 @@ class VehicleEconomicsTest {
             soldPrice = 51_000.0
         )
         assertEquals(-4_000.0, lossMaker.netProfit!!, 0.001)
-        assertEquals(-2_000.0, lossMaker.partnerShare!!, 0.001)
+        assertEquals(-2_000.0, lossMaker.equalPartnerShare(2)!!, 0.001)
     }
 
     @Test
-    fun netProfitAndPartnerShare_nullWhenUnsoldOrMissingSoldPrice() {
+    fun netProfitAndEqualPartnerShare_nullWhenUnsoldOrMissingSoldPrice() {
         val inStock = Vehicle(
             id = "v1",
             buyPrice = 40_000.0,
@@ -65,7 +70,7 @@ class VehicleEconomicsTest {
             targetPrice = 48_000.0
         )
         assertNull(inStock.netProfit)
-        assertNull(inStock.partnerShare)
+        assertNull(inStock.equalPartnerShare(2))
         assertEquals(8_000.0, inStock.expectedProfit!!, 0.001)
 
         val soldWithoutPrice = Vehicle(
@@ -75,7 +80,7 @@ class VehicleEconomicsTest {
             soldPrice = null
         )
         assertNull(soldWithoutPrice.netProfit)
-        assertNull(soldWithoutPrice.partnerShare)
+        assertNull(soldWithoutPrice.equalPartnerShare(2))
         assertNull(soldWithoutPrice.expectedProfit)
     }
 

@@ -38,6 +38,7 @@ data class Vehicle(
     val buyPrice: Double = 0.0,
     val repairCost: Double = 0.0,
     val rtoPaperCost: Double = 0.0,
+    val transferCost: Double = 0.0,
     val rentCost: Double = 0.0,
     val otherCost: Double = 0.0,
     val status: VehicleStatus = VehicleStatus.IN_STOCK,
@@ -52,7 +53,7 @@ data class Vehicle(
 ) {
     @get:Exclude
     val totalCost: Double
-        get() = buyPrice + repairCost + rtoPaperCost + rentCost + otherCost
+        get() = buyPrice + repairCost + rtoPaperCost + transferCost + rentCost + otherCost
 
     @get:Exclude
     val netProfit: Double?
@@ -62,9 +63,11 @@ data class Vehicle(
             null
         }
 
-    @get:Exclude
-    val partnerShare: Double?
-        get() = netProfit?.div(2.0)
+    @Exclude
+    fun equalPartnerShare(partnerCount: Int): Double? {
+        val profit = netProfit ?: return null
+        return profit / partnerCount.coerceAtLeast(1)
+    }
 
     @get:Exclude
     val expectedProfit: Double?

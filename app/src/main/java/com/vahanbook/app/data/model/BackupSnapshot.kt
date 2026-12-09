@@ -8,9 +8,11 @@ data class BackupSnapshot(
     val lastBackedUpAt: String = "",
     val exportedBy: String = "",
     val vehicles: List<Vehicle> = emptyList(),
-    val poolTransactions: List<PoolTransaction> = emptyList()
+    val poolTransactions: List<PoolTransaction> = emptyList(),
+    val partnerProfiles: List<PartnerProfile> = emptyList(),
+    val customBrands: List<String> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
     }
 }

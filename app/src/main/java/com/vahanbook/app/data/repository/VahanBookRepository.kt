@@ -5,6 +5,7 @@ import com.vahanbook.app.auth.AuthRepository
 import com.vahanbook.app.data.backup.LocalJsonBackupManager
 import com.vahanbook.app.data.model.BackupSnapshot
 import com.vahanbook.app.data.model.CapitalSummary
+import com.vahanbook.app.data.model.PartnerProfile
 import com.vahanbook.app.data.model.PoolTransaction
 import com.vahanbook.app.data.model.Vehicle
 import com.vahanbook.app.data.model.VehicleStatus
@@ -30,11 +31,32 @@ class VahanBookRepository(
     fun observePoolTransactions(): Flow<List<PoolTransaction>> =
         firestoreDataSource.observePoolTransactions()
 
+    fun observePartnerProfiles(): Flow<List<PartnerProfile>> =
+        firestoreDataSource.observePartnerProfiles()
+
+    fun observeAvailableBrands(): Flow<List<String>> = combine(
+        firestoreDataSource.observeCustomBrands(),
+        observeVehicles()
+    ) { customBrands, vehicles ->
+        val merged = linkedMapOf<String, String>()
+        (DEFAULT_BRANDS + customBrands + vehicles.map { it.brand }).forEach { raw ->
+            val trimmed = raw.trim()
+            if (trimmed.isNotEmpty()) {
+                val key = trimmed.lowercase(Locale.ROOT)
+                if (!merged.containsKey(key)) {
+                    merged[key] = trimmed
+                }
+            }
+        }
+        merged.values.sortedBy { it.lowercase(Locale.ROOT) }
+    }
+
     fun observeCapitalSummary(): Flow<CapitalSummary> = combine(
         observeVehicles(),
-        observePoolTransactions()
-    ) { vehicles, transactions ->
-        CapitalSummary.from(vehicles, transactions)
+        observePoolTransactions(),
+        observePartnerProfiles()
+    ) { vehicles, transactions, profiles ->
+        CapitalSummary.from(vehicles, transactions, profiles)
     }
 
     fun getBackupFileSizeBytes(): Long = backupManager.getBackupFileSizeBytes()
@@ -44,19 +66,62 @@ class VahanBookRepository(
     suspend fun readBackupFromUri(uri: Uri): Result<BackupSnapshot> =
         backupManager.readBackupFromUri(uri)
 
+    suspend fun ensureCurrentPartnerProfile(): Result<Unit> {
+        return try {
+            val uid = authRepository.currentUserUid()
+            val email = authRepository.currentUserEmail()
+            if (uid.isNotBlank() && email.isNotBlank()) {
+                firestoreDataSource.ensurePartnerProfile(uid = uid, email = email)
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun savePartnerProfile(name: String, phone: String): Result<PartnerProfile> {
+        val trimmedName = name.trim()
+        if (trimmedName.isBlank()) {
+            return Result.failure(IllegalArgumentException("Display name is required."))
+        }
+
+        return try {
+            val uid = authRepository.currentUserUid().takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("Authenticated partner session is required.")
+            val email = requireCurrentUserEmail()
+            val profile = PartnerProfile(
+                uid = uid,
+                name = trimmedName,
+                email = email,
+                phone = phone.trim(),
+                updatedAt = System.currentTimeMillis()
+            )
+            firestoreDataSource.upsertPartnerProfile(profile)
+            syncLocalBackup(email)
+            Result.success(profile)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun saveVehicle(vehicle: Vehicle): Result<Vehicle> {
         return try {
             val actor = requireCurrentUserEmail()
             val now = System.currentTimeMillis()
             val isNew = vehicle.id.isBlank()
             val resolvedId = if (isNew) UUID.randomUUID().toString() else vehicle.id
+            val trimmedBrand = vehicle.brand.trim()
 
             val stamped = vehicle.copy(
                 id = resolvedId,
-                brand = vehicle.brand.trim(),
+                brand = trimmedBrand,
                 model = vehicle.model.trim(),
                 monthYear = vehicle.monthYear.trim(),
-                vehicleNumber = vehicle.vehicleNumber.trim().uppercase(Locale.ROOT),
+                vehicleNumber = Formatters.sanitizeVehicleNumber(vehicle.vehicleNumber),
                 boughtFrom = vehicle.boughtFrom.trim(),
                 remarks = vehicle.remarks.trim(),
                 buyDate = if (vehicle.buyDate > 0L) vehicle.buyDate else now,
@@ -77,6 +142,11 @@ class VahanBookRepository(
             )
 
             firestoreDataSource.upsertVehicle(stamped)
+            if (trimmedBrand.isNotBlank() &&
+                DEFAULT_BRANDS.none { it.equals(trimmedBrand, ignoreCase = true) }
+            ) {
+                firestoreDataSource.addCustomBrand(trimmedBrand)
+            }
             syncLocalBackup(actor)
             Result.success(stamped)
         } catch (e: CancellationException) {
@@ -133,6 +203,7 @@ class VahanBookRepository(
 
             val stamped = tx.copy(
                 id = resolvedId,
+                partnerUid = tx.partnerUid.trim(),
                 partnerName = tx.partnerName.trim(),
                 note = tx.note.trim(),
                 date = if (tx.date > 0L) tx.date else now,
@@ -193,12 +264,16 @@ class VahanBookRepository(
     private suspend fun syncLocalBackup(exportedBy: String): File {
         val vehicles = firestoreDataSource.fetchAllVehicles()
         val transactions = firestoreDataSource.fetchAllPoolTransactions()
+        val profiles = firestoreDataSource.fetchAllPartnerProfiles()
+        val customBrands = firestoreDataSource.fetchCustomBrands()
         val snapshot = BackupSnapshot(
             schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
             lastBackedUpAt = Formatters.currentIstIsoTimestamp(),
             exportedBy = exportedBy,
             vehicles = vehicles,
-            poolTransactions = transactions
+            poolTransactions = transactions,
+            partnerProfiles = profiles,
+            customBrands = customBrands
         )
         return backupManager.writeBackup(snapshot).getOrThrow()
     }
@@ -206,5 +281,17 @@ class VahanBookRepository(
     private fun requireCurrentUserEmail(): String {
         return authRepository.currentUserEmail().takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Authenticated partner session is required.")
+    }
+
+    companion object {
+        val DEFAULT_BRANDS = listOf(
+            "Hero",
+            "Honda",
+            "TVS",
+            "Bajaj",
+            "Suzuki",
+            "Yamaha",
+            "Royal Enfield"
+        )
     }
 }

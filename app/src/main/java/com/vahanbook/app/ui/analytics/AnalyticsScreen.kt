@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -82,6 +83,7 @@ import com.vahanbook.app.data.model.MonthlyProfitPoint
 import com.vahanbook.app.data.model.Vehicle
 import com.vahanbook.app.ui.auth.ChangePasswordDialog
 import com.vahanbook.app.ui.components.BackupInspectorDialog
+import com.vahanbook.app.ui.components.ProfileDialog
 import com.vahanbook.app.ui.inventory.InventoryViewModel
 import com.vahanbook.app.ui.theme.VahanBookColors
 import com.vahanbook.app.util.Formatters
@@ -109,6 +111,7 @@ fun AnalyticsScreen(
     val scope = rememberCoroutineScope()
 
     var showOverflowMenu by remember { mutableStateOf(false) }
+    var showProfileDialog by rememberSaveable { mutableStateOf(false) }
     var showBackupDialog by rememberSaveable { mutableStateOf(false) }
     var showChangePasswordDialog by rememberSaveable { mutableStateOf(false) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
@@ -151,6 +154,16 @@ fun AnalyticsScreen(
                             expanded = showOverflowMenu,
                             onDismissRequest = { showOverflowMenu = false }
                         ) {
+                            DropdownMenuItem(
+                                text = { Text("My Profile") },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Person, contentDescription = null)
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showProfileDialog = true
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text("Backup & Restore") },
                                 leadingIcon = {
@@ -220,7 +233,6 @@ fun AnalyticsScreen(
 
             else -> {
                 val analytics = uiState.analytics
-                val capitalLocked = inventoryState.capitalSummary.capitalLockedInVehicles
 
                 LazyColumn(
                     modifier = Modifier
@@ -242,10 +254,7 @@ fun AnalyticsScreen(
                     }
 
                     item(key = "profit_hero") {
-                        ProfitHeroCard(
-                            analytics = analytics,
-                            capitalLocked = capitalLocked
-                        )
+                        ProfitHeroCard(analytics = analytics)
                     }
 
                     item(key = "kpi_grid") {
@@ -279,6 +288,24 @@ fun AnalyticsScreen(
                 }
             }
         }
+    }
+
+    if (showProfileDialog) {
+        val currentEmail = authState.userEmail.orEmpty()
+        val currentProfile = inventoryState.partnerProfiles.firstOrNull {
+            it.email.equals(currentEmail, ignoreCase = true)
+        }
+        ProfileDialog(
+            currentEmail = currentEmail,
+            currentProfile = currentProfile,
+            isSaving = inventoryState.isSavingProfile,
+            onSave = { name, phone ->
+                inventoryViewModel.savePartnerProfile(name, phone) {
+                    showProfileDialog = false
+                }
+            },
+            onDismiss = { showProfileDialog = false }
+        )
     }
 
     if (showBackupDialog) {
@@ -369,15 +396,9 @@ private fun TimeRangeFilterRow(
 
 @Composable
 private fun ProfitHeroCard(
-    analytics: BusinessAnalytics,
-    capitalLocked: Double
+    analytics: BusinessAnalytics
 ) {
-    val profitColor = if (analytics.totalProfit >= 0.0) {
-        VahanBookColors.ProfitGreen
-    } else {
-        VahanBookColors.LossRed
-    }
-    val splitColor = if (analytics.partnerShareEach >= 0.0) {
+    val profitColor = if (analytics.netProfit >= 0.0) {
         VahanBookColors.ProfitGreen
     } else {
         VahanBookColors.LossRed
@@ -396,88 +417,112 @@ private fun ProfitHeroCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "REALIZED PROFIT • ${analytics.timeRange.displayName.uppercase(Locale.ENGLISH)}",
+                text = "NET PROFIT • ${analytics.timeRange.displayName.uppercase(Locale.ENGLISH)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold
             )
 
-            Text(
-                text = Formatters.formatSignedInr(analytics.totalProfit),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = profitColor
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "My Share (50%)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = Formatters.formatSignedInr(analytics.partnerShareEach),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = splitColor
-                        )
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "Partner Share (50%)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = Formatters.formatSignedInr(analytics.partnerShareEach),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = splitColor
-                        )
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = Formatters.formatSignedInr(analytics.netProfit),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = profitColor
+                )
+                if (analytics.miscExpenses > 0.0) {
+                    Text(
+                        text = "Vehicle Profit ${Formatters.formatSignedInr(analytics.grossVehicleProfit)} − Misc ${Formatters.formatInr(analytics.miscExpenses)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Capital Currently Locked (${analytics.activeStockCount} active)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = Formatters.formatInr(capitalLocked),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            Text(
+                text = "PARTNER PROFIT BREAKDOWN (EQUAL SPLIT ÷ ${analytics.partnerCount})",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            if (analytics.partnerBreakdowns.isEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Share per partner",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = Formatters.formatSignedInr(analytics.sharePerPartner),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = profitColor
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    analytics.partnerBreakdowns.forEach { partner ->
+                        val pendingColor = when {
+                            partner.pending > 0.5 -> VahanBookColors.ProfitGreen
+                            partner.pending < -0.5 -> VahanBookColors.LossRed
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = partner.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Share ${Formatters.formatSignedInr(partner.shareEarned)} • Paid ${Formatters.formatInr(partner.paidOut)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = Formatters.formatSignedInr(partner.pending),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = pendingColor
+                                    )
+                                    Text(
+                                        text = "Pending",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -619,6 +664,7 @@ private fun CostStructureCard(
         CostSegment("Buy Price", costBreakdown.buyPrice, Color(0xFF283593)),
         CostSegment("Repair", costBreakdown.repairCost, Color(0xFF0284C7)),
         CostSegment("RTO & Paper", costBreakdown.rtoPaperCost, Color(0xFF0F766E)),
+        CostSegment("Transfer", costBreakdown.transferCost, Color(0xFF7C3AED)),
         CostSegment("Rent", costBreakdown.rentCost, Color(0xFFD97706)),
         CostSegment("Other", costBreakdown.otherCost, Color(0xFF64748B))
     )
@@ -1161,13 +1207,14 @@ private fun AgingWatchlistRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (vehicle.vehicleNumber.isNotBlank()) {
+                val reg = Formatters.sanitizeVehicleNumber(vehicle.vehicleNumber)
+                if (reg.isNotBlank()) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
-                            text = vehicle.vehicleNumber,
+                            text = reg,
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

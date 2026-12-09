@@ -9,6 +9,10 @@ import com.vahanbook.app.data.model.BusinessAnalytics
 import com.vahanbook.app.data.model.CostBreakdown
 import com.vahanbook.app.data.model.ModelPerformance
 import com.vahanbook.app.data.model.MonthlyProfitPoint
+import com.vahanbook.app.data.model.PartnerProfile
+import com.vahanbook.app.data.model.PartnerProfitSummary
+import com.vahanbook.app.data.model.PoolTransaction
+import com.vahanbook.app.data.model.PoolTxType
 import com.vahanbook.app.data.model.Vehicle
 import com.vahanbook.app.data.model.VehicleStatus
 import com.vahanbook.app.data.repository.VahanBookRepository
@@ -55,10 +59,32 @@ class AnalyticsViewModel(
                             errorMessage = error.message ?: "Failed to load analytics data."
                         )
                     }
+                    emit(emptyList())
                 }
+            val transactionsFlow = repository.observePoolTransactions()
+                .catch { error ->
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = error.message ?: "Failed to load pool transactions."
+                        )
+                    }
+                    emit(emptyList())
+                }
+            val profilesFlow = repository.observePartnerProfiles()
+                .catch { emit(emptyList()) }
 
-            combine(vehiclesFlow, selectedRangeFlow) { vehicles, range ->
-                computeAnalytics(vehicles = vehicles, timeRange = range)
+            combine(
+                vehiclesFlow,
+                transactionsFlow,
+                profilesFlow,
+                selectedRangeFlow
+            ) { vehicles, transactions, profiles, range ->
+                computeAnalytics(
+                    vehicles = vehicles,
+                    poolTransactions = transactions,
+                    partnerProfiles = profiles,
+                    timeRange = range
+                )
             }.collect { analytics ->
                 _uiState.update { current ->
                     current.copy(
@@ -78,6 +104,8 @@ class AnalyticsViewModel(
     companion object {
         fun computeAnalytics(
             vehicles: List<Vehicle>,
+            poolTransactions: List<PoolTransaction> = emptyList(),
+            partnerProfiles: List<PartnerProfile> = emptyList(),
             timeRange: AnalyticsTimeRange,
             nowMillis: Long = System.currentTimeMillis()
         ): BusinessAnalytics {
@@ -103,6 +131,15 @@ class AnalyticsViewModel(
                 }
             }
 
+            val filteredPoolTransactions = if (rangeStartMillis == null) {
+                poolTransactions
+            } else {
+                poolTransactions.filter { tx ->
+                    val effectiveDate = if (tx.date > 0L) tx.date else tx.updatedAt
+                    effectiveDate >= rangeStartMillis
+                }
+            }
+
             val activeVehicles = vehicles.filter { it.status != VehicleStatus.SOLD }
             val stuckVehicles = activeVehicles.filter {
                 it.agingTier(nowMillis) == AgingTier.CRITICAL
@@ -112,11 +149,48 @@ class AnalyticsViewModel(
                 .sortedByDescending { it.daysHeld(nowMillis) }
 
             val soldCount = filteredSoldVehicles.size
-            val totalProfit = filteredSoldVehicles.sumOf { it.netProfit ?: 0.0 }
+            val grossVehicleProfit = filteredSoldVehicles.sumOf { it.netProfit ?: 0.0 }
+            val miscExpenses = filteredPoolTransactions
+                .filter { it.type == PoolTxType.MISC_EXPENSE }
+                .sumOf { it.amount }
+            val netProfit = grossVehicleProfit - miscExpenses
+
+            val partnerCount = partnerProfiles.size.coerceAtLeast(1)
+            val sharePerPartner = netProfit / partnerCount
+            val payoutTransactions = filteredPoolTransactions.filter {
+                it.type == PoolTxType.PROFIT_PAYOUT
+            }
+            val partnerBreakdowns = partnerProfiles
+                .map { profile ->
+                    val displayName = profile.name.trim().ifBlank {
+                        profile.email.substringBefore('@').ifBlank { "Partner" }
+                    }
+                    val paidOut = payoutTransactions
+                        .filter { tx ->
+                            when {
+                                tx.partnerUid.isNotBlank() -> tx.partnerUid == profile.uid
+                                else -> {
+                                    val txName = tx.partnerName.trim()
+                                    txName.equals(profile.name.trim(), ignoreCase = true) ||
+                                        txName.equals(profile.email.trim(), ignoreCase = true)
+                                }
+                            }
+                        }
+                        .sumOf { it.amount }
+                    PartnerProfitSummary(
+                        uid = profile.uid,
+                        name = displayName,
+                        shareEarned = sharePerPartner,
+                        paidOut = paidOut,
+                        pending = sharePerPartner - paidOut
+                    )
+                }
+                .sortedBy { it.name.lowercase(Locale.ROOT) }
+
             val totalSoldCost = filteredSoldVehicles.sumOf { it.totalCost }
-            val avgProfitPerVehicle = if (soldCount > 0) totalProfit / soldCount else 0.0
+            val avgProfitPerVehicle = if (soldCount > 0) grossVehicleProfit / soldCount else 0.0
             val avgMarginPercent = if (totalSoldCost > 0.0) {
-                (totalProfit / totalSoldCost) * 100.0
+                (grossVehicleProfit / totalSoldCost) * 100.0
             } else {
                 0.0
             }
@@ -134,6 +208,7 @@ class AnalyticsViewModel(
                 buyPrice = costScopeVehicles.sumOf { it.buyPrice },
                 repairCost = costScopeVehicles.sumOf { it.repairCost },
                 rtoPaperCost = costScopeVehicles.sumOf { it.rtoPaperCost },
+                transferCost = costScopeVehicles.sumOf { it.transferCost },
                 rentCost = costScopeVehicles.sumOf { it.rentCost },
                 otherCost = costScopeVehicles.sumOf { it.otherCost }
             )
@@ -183,8 +258,12 @@ class AnalyticsViewModel(
 
             return BusinessAnalytics(
                 timeRange = timeRange,
-                totalProfit = totalProfit,
-                partnerShareEach = totalProfit / 2.0,
+                grossVehicleProfit = grossVehicleProfit,
+                miscExpenses = miscExpenses,
+                netProfit = netProfit,
+                partnerCount = partnerCount,
+                sharePerPartner = sharePerPartner,
+                partnerBreakdowns = partnerBreakdowns,
                 soldCount = soldCount,
                 activeStockCount = activeVehicles.size,
                 avgProfitPerVehicle = avgProfitPerVehicle,

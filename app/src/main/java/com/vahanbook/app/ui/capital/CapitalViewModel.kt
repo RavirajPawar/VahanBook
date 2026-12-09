@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.vahanbook.app.data.model.CapitalSummary
+import com.vahanbook.app.data.model.PartnerProfile
 import com.vahanbook.app.data.model.PoolTransaction
 import com.vahanbook.app.data.model.PoolTxType
 import com.vahanbook.app.data.repository.VahanBookRepository
@@ -21,6 +22,7 @@ data class CapitalUiState(
     val summary: CapitalSummary = CapitalSummary(),
     val transactions: List<PoolTransaction> = emptyList(),
     val filteredTransactions: List<PoolTransaction> = emptyList(),
+    val partnerProfiles: List<PartnerProfile> = emptyList(),
     val selectedTypeFilter: PoolTxType? = null,
     val errorMessage: String? = null,
     val statusMessage: String? = null
@@ -61,26 +63,37 @@ class CapitalViewModel(
                     }
                 }
 
-            combine(summaryFlow, txFlow, typeFilterFlow) { summary, transactions, filter ->
+            val profilesFlow = repository.observePartnerProfiles()
+                .catch { emit(emptyList()) }
+
+            combine(summaryFlow, txFlow, profilesFlow, typeFilterFlow) { summary, transactions, profiles, filter ->
                 val filtered = if (filter == null) {
                     transactions
                 } else {
                     transactions.filter { it.type == filter }
                 }
-                Triple(summary, transactions, filtered)
-            }.collect { (summary, transactions, filtered) ->
+                CapitalCombined(summary, transactions, profiles, filtered)
+            }.collect { combined ->
                 _uiState.update { current ->
                     current.copy(
                         isLoading = false,
-                        summary = summary,
-                        transactions = transactions,
-                        filteredTransactions = filtered,
+                        summary = combined.summary,
+                        transactions = combined.transactions,
+                        filteredTransactions = combined.filtered,
+                        partnerProfiles = combined.profiles,
                         selectedTypeFilter = typeFilterFlow.value
                     )
                 }
             }
         }
     }
+
+    private data class CapitalCombined(
+        val summary: CapitalSummary,
+        val transactions: List<PoolTransaction>,
+        val profiles: List<PartnerProfile>,
+        val filtered: List<PoolTransaction>
+    )
 
     fun setTypeFilter(type: PoolTxType?) {
         typeFilterFlow.value = type

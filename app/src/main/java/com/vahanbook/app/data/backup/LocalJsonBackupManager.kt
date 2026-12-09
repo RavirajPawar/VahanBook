@@ -186,7 +186,8 @@ class LocalJsonBackupManager(
                 }
 
                 if (snapshot.vehicles.any { it.id.isBlank() } ||
-                    snapshot.poolTransactions.any { it.id.isBlank() }
+                    snapshot.poolTransactions.any { it.id.isBlank() } ||
+                    snapshot.partnerProfiles.any { it.uid.isBlank() }
                 ) {
                     return Result.failure(
                         IllegalArgumentException("Backup contains records with missing IDs")

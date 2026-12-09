@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TwoWheeler
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -80,6 +81,7 @@ import com.vahanbook.app.data.model.Vehicle
 import com.vahanbook.app.data.model.VehicleStatus
 import com.vahanbook.app.ui.auth.ChangePasswordDialog
 import com.vahanbook.app.ui.components.BackupInspectorDialog
+import com.vahanbook.app.ui.components.ProfileDialog
 import com.vahanbook.app.ui.theme.VahanBookColors
 import com.vahanbook.app.util.Formatters
 import kotlinx.coroutines.launch
@@ -103,6 +105,7 @@ fun InventoryScreen(
     var isSearchActive by rememberSaveable { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
+    var showProfileDialog by rememberSaveable { mutableStateOf(false) }
     var showBackupDialog by rememberSaveable { mutableStateOf(false) }
     var showChangePasswordDialog by rememberSaveable { mutableStateOf(false) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
@@ -182,6 +185,16 @@ fun InventoryScreen(
                             expanded = showOverflowMenu,
                             onDismissRequest = { showOverflowMenu = false }
                         ) {
+                            DropdownMenuItem(
+                                text = { Text("My Profile") },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Person, contentDescription = null)
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showProfileDialog = true
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text("Backup & Restore") },
                                 leadingIcon = {
@@ -309,6 +322,24 @@ fun InventoryScreen(
                 }
             }
         }
+    }
+
+    if (showProfileDialog) {
+        val currentEmail = authState.userEmail.orEmpty()
+        val currentProfile = uiState.partnerProfiles.firstOrNull {
+            it.email.equals(currentEmail, ignoreCase = true)
+        }
+        ProfileDialog(
+            currentEmail = currentEmail,
+            currentProfile = currentProfile,
+            isSaving = uiState.isSavingProfile,
+            onSave = { name, phone ->
+                inventoryViewModel.savePartnerProfile(name, phone) {
+                    showProfileDialog = false
+                }
+            },
+            onDismiss = { showProfileDialog = false }
+        )
     }
 
     if (showBackupDialog) {
@@ -605,8 +636,9 @@ private fun VehicleListCard(
                     shape = MaterialTheme.shapes.extraSmall,
                     color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
+                    val formattedReg = Formatters.sanitizeVehicleNumber(vehicle.vehicleNumber)
                     Text(
-                        text = vehicle.vehicleNumber.ifBlank { "NO REG" },
+                        text = formattedReg.ifBlank { "NO REG" },
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = FontFamily.Monospace
                         ),

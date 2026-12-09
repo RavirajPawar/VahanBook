@@ -30,17 +30,30 @@ data class CostBreakdown(
     val buyPrice: Double = 0.0,
     val repairCost: Double = 0.0,
     val rtoPaperCost: Double = 0.0,
+    val transferCost: Double = 0.0,
     val rentCost: Double = 0.0,
     val otherCost: Double = 0.0
 ) {
     val total: Double
-        get() = buyPrice + repairCost + rtoPaperCost + rentCost + otherCost
+        get() = buyPrice + repairCost + rtoPaperCost + transferCost + rentCost + otherCost
 }
+
+data class PartnerProfitSummary(
+    val uid: String = "",
+    val name: String = "",
+    val shareEarned: Double = 0.0,
+    val paidOut: Double = 0.0,
+    val pending: Double = 0.0
+)
 
 data class BusinessAnalytics(
     val timeRange: AnalyticsTimeRange = AnalyticsTimeRange.ALL_TIME,
-    val totalProfit: Double = 0.0,
-    val partnerShareEach: Double = 0.0,
+    val grossVehicleProfit: Double = 0.0,
+    val miscExpenses: Double = 0.0,
+    val netProfit: Double = 0.0,
+    val partnerCount: Int = 1,
+    val sharePerPartner: Double = 0.0,
+    val partnerBreakdowns: List<PartnerProfitSummary> = emptyList(),
     val soldCount: Int = 0,
     val activeStockCount: Int = 0,
     val avgProfitPerVehicle: Double = 0.0,

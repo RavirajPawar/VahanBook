@@ -32,6 +32,8 @@ class AuthRepository(
         firebaseAuth.addAuthStateListener(authStateListener)
     }
 
+    fun currentUserUid(): String = firebaseAuth.currentUser?.uid.orEmpty()
+
     fun currentUserEmail(): String = firebaseAuth.currentUser?.email.orEmpty()
 
     suspend fun signIn(email: String, password: String): Result<FirebaseUser> {

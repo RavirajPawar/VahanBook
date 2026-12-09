@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,10 +65,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vahanbook.app.auth.AuthViewModel
 import com.vahanbook.app.data.model.CapitalSummary
+import com.vahanbook.app.data.model.PartnerProfile
 import com.vahanbook.app.data.model.PoolTransaction
 import com.vahanbook.app.data.model.PoolTxType
+import com.vahanbook.app.data.model.resolvePartnerDisplayName
 import com.vahanbook.app.ui.auth.ChangePasswordDialog
 import com.vahanbook.app.ui.components.BackupInspectorDialog
+import com.vahanbook.app.ui.components.ProfileDialog
 import com.vahanbook.app.ui.inventory.InventoryViewModel
 import com.vahanbook.app.ui.theme.VahanBookColors
 import com.vahanbook.app.util.Formatters
@@ -89,6 +93,7 @@ fun CapitalScreen(
     val scope = rememberCoroutineScope()
 
     var showOverflowMenu by remember { mutableStateOf(false) }
+    var showProfileDialog by rememberSaveable { mutableStateOf(false) }
     var showBackupDialog by rememberSaveable { mutableStateOf(false) }
     var showChangePasswordDialog by rememberSaveable { mutableStateOf(false) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
@@ -96,6 +101,12 @@ fun CapitalScreen(
     var showTxSheet by remember { mutableStateOf(false) }
     var editingTx by remember { mutableStateOf<PoolTransaction?>(null) }
     var deletingTx by remember { mutableStateOf<PoolTransaction?>(null) }
+
+    val partnerProfiles = if (uiState.partnerProfiles.isNotEmpty()) {
+        uiState.partnerProfiles
+    } else {
+        inventoryState.partnerProfiles
+    }
 
     LaunchedEffect(uiState.statusMessage, uiState.errorMessage) {
         val message = uiState.errorMessage ?: uiState.statusMessage
@@ -136,6 +147,16 @@ fun CapitalScreen(
                             expanded = showOverflowMenu,
                             onDismissRequest = { showOverflowMenu = false }
                         ) {
+                            DropdownMenuItem(
+                                text = { Text("My Profile") },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Person, contentDescription = null)
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showProfileDialog = true
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text("Backup & Restore") },
                                 leadingIcon = {
@@ -219,8 +240,8 @@ fun CapitalScreen(
                     PoolSummaryCard(summary = uiState.summary)
                 }
 
-                item(key = "profit_settlement") {
-                    ProfitSettlementCard(summary = uiState.summary)
+                item(key = "partner_summary") {
+                    PartnerSummaryCard(summary = uiState.summary)
                 }
 
                 item(key = "tx_filters") {
@@ -243,6 +264,7 @@ fun CapitalScreen(
                     ) { tx ->
                         PoolTransactionRowCard(
                             tx = tx,
+                            partnerProfiles = partnerProfiles,
                             onEdit = {
                                 editingTx = tx
                                 showTxSheet = true
@@ -258,6 +280,7 @@ fun CapitalScreen(
     if (showTxSheet) {
         AddEditPoolTxSheet(
             existingTx = editingTx,
+            partnerProfiles = partnerProfiles,
             isSaving = uiState.isSaving,
             onDismiss = {
                 showTxSheet = false
@@ -312,6 +335,24 @@ fun CapitalScreen(
                     Text("Cancel")
                 }
             }
+        )
+    }
+
+    if (showProfileDialog) {
+        val currentEmail = authState.userEmail.orEmpty()
+        val currentProfile = partnerProfiles.firstOrNull {
+            it.email.equals(currentEmail, ignoreCase = true)
+        }
+        ProfileDialog(
+            currentEmail = currentEmail,
+            currentProfile = currentProfile,
+            isSaving = inventoryState.isSavingProfile,
+            onSave = { name, phone ->
+                inventoryViewModel.savePartnerProfile(name, phone) {
+                    showProfileDialog = false
+                }
+            },
+            onDismiss = { showProfileDialog = false }
         )
     }
 
@@ -444,49 +485,126 @@ private fun PoolSummaryCard(summary: CapitalSummary) {
 }
 
 @Composable
-private fun ProfitSettlementCard(summary: CapitalSummary) {
-    val undistributedColor = if (summary.undistributedProfit >= 0.0) {
-        VahanBookColors.ProfitGreen
-    } else {
-        VahanBookColors.LossRed
+private fun PartnerSummaryCard(summary: CapitalSummary) {
+    val contributions = summary.partnerContributions
+    val undistributedColor = when {
+        summary.undistributedProfit > 0.5 -> VahanBookColors.ProfitGreen
+        summary.undistributedProfit < -0.5 -> VahanBookColors.LossRed
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "PROFIT SETTLEMENT",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            SummaryRow(
-                label = "Profit Earned",
-                value = Formatters.formatSignedInr(summary.totalRealizedProfit),
-                valueColor = if (summary.totalRealizedProfit >= 0.0) {
-                    VahanBookColors.ProfitGreen
-                } else {
-                    VahanBookColors.LossRed
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "PARTNER SUMMARY",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (summary.totalMiscExpenses > 0.0) {
+                    Text(
+                        text = "Misc: ${Formatters.formatInr(summary.totalMiscExpenses)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-            )
-            SummaryRow(
-                label = "Profit Paid Out",
-                value = Formatters.formatInr(summary.totalProfitPaidOut)
-            )
-            SummaryRow(
-                label = "Misc Expenses",
-                value = Formatters.formatInr(summary.totalMiscExpenses)
-            )
+            }
+
+            if (contributions.isEmpty()) {
+                Text(
+                    text = "No partner capital or profit settlements recorded yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                contributions.forEachIndexed { index, item ->
+                    if (index > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    val netColor = if (item.netCapital >= 0.0) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        VahanBookColors.LossRed
+                    }
+                    val pendingColor = when {
+                        item.pendingProfit > 0.5 -> VahanBookColors.ProfitGreen
+                        item.pendingProfit < -0.5 -> VahanBookColors.LossRed
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = buildString {
+                                    append("Cap In ${Formatters.formatCompactInr(item.capitalIn)}")
+                                    if (item.capitalOut > 0.0) {
+                                        append(" • Out ${Formatters.formatCompactInr(item.capitalOut)}")
+                                    }
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "Share ${Formatters.formatSignedInr(item.profitShareEarned)} • Paid ${Formatters.formatInr(item.profitPaidOut)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = Formatters.formatInr(item.netCapital),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = netColor
+                            )
+                            Text(
+                                text = "Net Capital",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${Formatters.formatSignedInr(item.pendingProfit)} pending",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = pendingColor
+                            )
+                        }
+                    }
+                }
+            }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -553,8 +671,8 @@ private fun TxTypeFilterRow(
         val options: List<Pair<PoolTxType?, String>> = listOf(
             null to "All",
             PoolTxType.CAPITAL_IN to "Capital In",
+            PoolTxType.CAPITAL_WITHDRAWAL to "Capital Out",
             PoolTxType.PROFIT_PAYOUT to "Payout",
-            PoolTxType.CAPITAL_WITHDRAWAL to "Withdrawal",
             PoolTxType.MISC_EXPENSE to "Misc"
         )
         options.forEach { (type, label) ->
@@ -570,6 +688,7 @@ private fun TxTypeFilterRow(
 @Composable
 private fun PoolTransactionRowCard(
     tx: PoolTransaction,
+    partnerProfiles: List<PartnerProfile>,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -579,6 +698,18 @@ private fun PoolTransactionRowCard(
         "+${Formatters.formatInr(tx.amount)}"
     } else {
         "-${Formatters.formatInr(tx.amount)}"
+    }
+    val displayPartner = if (tx.partnerUid.isNotBlank()) {
+        resolvePartnerDisplayName(tx.partnerUid, partnerProfiles).takeIf { it != tx.partnerUid }
+            ?: tx.partnerName
+    } else {
+        tx.partnerName
+    }
+    val auditActor = tx.updatedBy.ifBlank { tx.createdBy }
+    val auditDisplay = if (auditActor.isNotBlank()) {
+        resolvePartnerDisplayName(auditActor, partnerProfiles)
+    } else {
+        null
     }
 
     ElevatedCard(
@@ -624,7 +755,7 @@ private fun PoolTransactionRowCard(
                 }
 
                 Text(
-                    text = "${tx.partnerName} • ${tx.paymentMode.displayName} • ${Formatters.formatDate(tx.date)}",
+                    text = "$displayPartner • ${tx.paymentMode.displayName} • ${Formatters.formatDate(tx.date)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -638,6 +769,14 @@ private fun PoolTransactionRowCard(
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (auditDisplay != null) {
+                    Text(
+                        text = "Logged by $auditDisplay",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -658,21 +797,22 @@ private fun CapitalEmptyState(hasAnyTransactions: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 36.dp, horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(vertical = 40.dp, horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = Icons.Outlined.AccountBalanceWallet,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(52.dp)
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = if (hasAnyTransactions) {
                 "No transactions match this filter."
             } else {
-                "No pool transactions yet. Tap + Log Tx to record capital in, payouts, or expenses."
+                "No capital entries yet. Tap + Log Tx to record partner capital or payouts."
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
